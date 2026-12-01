@@ -560,10 +560,11 @@
       (isMember() ? '<span class="stchip on">✓ Member' + (AUTH.member.sub_status === "trialing" ? " · free trial" : "") + "</span>" : '<span class="stchip">Membership not active yet</span>') +
       (!isMember() && payOn() ? trialBtn() : "") +
       (AUTH.member && AUTH.member.plan === "stripe" && !AUTH.member.comp && portalOn() ? '<a class="btn ghost" href="' + esc(portalUrl()) + '" target="_blank" rel="noopener">Manage subscription</a>' : "") +
-      '<button type="button" class="btn ghost" id="myBetsBtn">My bets</button>' + (AUTH.admin ? '<button type="button" class="btn ghost" id="statsBtn">Site stats</button>' : "") + '<button type="button" class="btn" id="logoutBtn">Log out</button>';
+      '<button type="button" class="btn ghost" id="myBetsBtn">My bets</button>' + (AUTH.admin ? '<button type="button" class="btn ghost" id="statsBtn">Site stats</button><button type="button" class="btn ghost" id="psBtn">Post splits</button>' : "") + '<button type="button" class="btn" id="logoutBtn">Log out</button>';
     pop.querySelectorAll("[data-pay]").forEach(function (x) { x.addEventListener("click", goCheckout); });
     document.getElementById("myBetsBtn").addEventListener("click", function () { pop.hidden = true; state.view = "mybets"; state.game = null; storeSet("gte.view", "mybets"); render(); window.scrollTo(0, 0); });
     var sb_ = document.getElementById("statsBtn"); if (sb_) sb_.addEventListener("click", function () { pop.hidden = true; state.home = false; state.view = "stats"; state.game = null; render(); window.scrollTo(0, 0); });
+    var ps_ = document.getElementById("psBtn"); if (ps_) ps_.addEventListener("click", function () { pop.hidden = true; state.home = false; state.view = "postsplits"; state.game = null; render(); window.scrollTo(0, 0); });
     document.getElementById("logoutBtn").addEventListener("click", function () { pop.hidden = true; SB.auth.signOut().then(function () { onSession(null); }); });
   }
   var LOCK_ICO = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="10" width="16" height="11" rx="2.5"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>';
@@ -5277,6 +5278,299 @@
   function bindStats(el) {
     el.querySelectorAll("[data-days]").forEach(function (b) { b.addEventListener("click", function () { STATS.days = +b.getAttribute("data-days"); STATS.v = null; STATS.err = ""; render(); }); });
   }
+  // ---------- Post splits (owner only, Dec 1 2026) ----------
+  // The owner drops VSiN screenshots here. The page reads them in this browser (GTESplitsOCR + onnxruntime-web, model in
+  // ocr/ on this site), matches each game to ESPN's schedule, shows every number for checking, and publishes through the
+  // owner-only post_splits() in Supabase (supabase_splits.sql), which rebuilds the members-only data/splits.json the
+  // Splits tab and game pages already read. Then it reads that file back so the owner sees exactly what's live.
+  var PS = { files: [], ver: 0, rd: null, rdP: null, live: null, liveErr: "", liveBusy: false, slate: {} };
+  var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
+  var PS_SPORT = { nba: "NBA", cbb: "College basketball", cfb: "College football", nfl: "NFL" };
+  var PS_BOOK = { DK: "DraftKings", CIRCA: "Circa" };
+  function psBump() { PS.ver++; render(); }
+  function psScript(src) {
+    return new Promise(function (ok, no) {
+      if (document.querySelector('script[data-src="' + src + '"]')) { ok(); return; }
+      var s = document.createElement("script"); s.src = src; s.async = true; s.setAttribute("data-src", src);
+      s.onload = function () { ok(); }; s.onerror = function () { s.remove(); no(new Error("Couldn’t load the reader from " + src.split("/")[2] + ". Check the connection and try again.")); };
+      document.head.appendChild(s);
+    });
+  }
+  function psReader() {
+    if (PS.rd) return Promise.resolve(PS.rd);
+    if (!PS.rdP) {
+      PS.rdP = psScript(ORT_CDN + "ort.wasm.min.js").then(function () {
+        var ort = window.ort; ort.env.wasm.wasmPaths = ORT_CDN; ort.env.wasm.numThreads = 1;
+        return Promise.all([
+          fetch("ocr/rec.onnx").then(function (r) { if (!r.ok) throw new Error("The reader’s model file (ocr/rec.onnx) isn’t on the site yet. Run the college notebook’s publish once (it uploads it)."); return r.arrayBuffer(); }),
+          fetch("ocr/rec_chars.json").then(function (r) { if (!r.ok) throw new Error("ocr/rec_chars.json is missing. Run the college notebook’s publish once."); return r.json(); })
+        ]);
+      }).then(function (x) {
+        return window.ort.InferenceSession.create(new Uint8Array(x[0]), { executionProviders: ["wasm"] }).then(function (s) { PS.rd = new window.GTESplitsOCR.Reader(window.ort, s, x[1]); return PS.rd; });
+      });
+      PS.rdP.catch(function () { PS.rdP = null; });
+    }
+    return PS.rdP;
+  }
+  function psPixels(file) {                     // drawn in strips: phones cap a single canvas's size
+    return createImageBitmap(file).then(function (bm) {
+      var W = bm.width, H = bm.height, out = new Uint8ClampedArray(W * H * 4), c = document.createElement("canvas");
+      var step = Math.max(200, Math.min(H, Math.floor(4e6 / W))); c.width = W; c.height = step;
+      var g = c.getContext("2d", { willReadFrequently: true });
+      for (var y = 0; y < H; y += step) {
+        var h = Math.min(step, H - y); g.fillStyle = "#fff"; g.fillRect(0, 0, W, step);
+        g.drawImage(bm, 0, y, W, h, 0, 0, W, h); out.set(g.getImageData(0, 0, W, h).data, y * W * 4);
+      }
+      if (bm.close) bm.close();
+      return { width: W, height: H, data: out };
+    });
+  }
+  function psET(ms) {                           // "2026-12-01 13:05" in Eastern time
+    var p = {}; new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(ms)).forEach(function (x) { p[x.type] = x.value; });
+    return p.year + "-" + p.month + "-" + p.day + " " + p.hour + ":" + p.minute;
+  }
+  function psNice(et) { var d = new Date(et.replace(" ", "T") + ":00"); return isNaN(d) ? et : d.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) + " ET"; }
+  // ---- the schedule, from ESPN (the site already reads ESPN in the browser), with the team names the site and models use
+  var PS_ESPN = { nba: ["basketball/nba", [""]], cbb: ["basketball/mens-college-basketball", ["&groups=50&limit=400"]],
+                  cfb: ["football/college-football", ["&groups=80&limit=400", "&groups=81&limit=400"]], nfl: ["football/nfl", [""]] };
+  var PS_NFL = { WSH: "WAS", LAR: "LA" };       // ESPN -> nflverse codes (the NFL model's)
+  function psSlate(sport, day) {
+    var k = sport + day; if (PS.slate[k]) return PS.slate[k];
+    var cfg = PS_ESPN[sport], d = day.replace(/-/g, "");
+    var reqs = cfg[1].map(function (q) {
+      return fetch("https://site.api.espn.com/apis/site/v2/sports/" + cfg[0] + "/scoreboard?dates=" + d + q, { cache: "no-store" })
+        .then(function (r) { if (!r.ok) throw new Error("ESPN " + r.status); return r.json(); });
+    });
+    var siteNames = sport === "cbb" ? psCbbNames(day) : Promise.resolve({});
+    PS.slate[k] = Promise.all([Promise.all(reqs), siteNames]).then(function (x) {
+      var seen = {}, games = [], names = x[1];
+      x[0].forEach(function (j) {
+        (j.events || []).forEach(function (ev) {
+          if (seen[ev.id]) return; seen[ev.id] = 1;
+          var c = ((ev.competitions || [])[0] || {}).competitors || [], A = {}, H = {};
+          c.forEach(function (t) { var tm = t.team || {}, o = { names: [tm.displayName, tm.location, tm.shortDisplayName, tm.abbreviation].filter(Boolean), mascot: tm.name, abbr: tm.abbreviation, loc: tm.location, short: tm.shortDisplayName || tm.location }; if (t.homeAway === "home") H = o; else A = o; });
+          if (!A.names || !H.names) return;
+          var sn = names[ev.id];
+          var code = function (o, side) {
+            if (sport === "nba") return o.abbr;
+            if (sport === "nfl") return PS_NFL[o.abbr] || o.abbr;
+            if (sn) return sn[side];
+            return o.loc;
+          };
+          games.push({ id: ev.id, kickoff: ev.date, away: A, home: H, code: { away: code(A, "away"), home: code(H, "home") } });
+        });
+      });
+      return games;
+    });
+    PS.slate[k].catch(function () { delete PS.slate[k]; });
+    return PS.slate[k];
+  }
+  function psCbbNames(day) {                    // the CBB model's own names for that day's games, by ESPN event id
+    return getJSON("data/cbb/index.json").then(function (ix) {
+      var d = ((ix && ix.days) || []).filter(function (x) { return String(x.id).indexOf(day) === 0; })[0];
+      return d ? getData("data/cbb/" + d.id + ".json") : null;
+    }).then(function (j) {
+      var o = {}; ((j && j.slate) || []).forEach(function (g) { if (g.id) o[String(g.id)] = { away: g.away, home: g.home }; }); return o;
+    }).catch(function () { return {}; });
+  }
+  // ---- reading one screenshot
+  function psAdd(files) {
+    Array.prototype.forEach.call(files, function (f) {
+      if (!/^image\//.test(f.type)) return;
+      var it = { name: f.name, file: f, status: "queued", done: 0, total: 0, err: "", sections: [], taken: psET(Math.min(Date.now(), f.lastModified || Date.now())) };
+      PS.files.push(it);
+    });
+    psBump(); psNext();
+  }
+  function psNext() {
+    if (PS.files.some(function (x) { return x.status === "reading" || x.status === "loading"; })) return;
+    var it = PS.files.filter(function (x) { return x.status === "queued"; })[0]; if (!it) return;
+    it.status = "loading"; psBump();
+    psReader().then(function (rd) {
+      it.status = "reading"; psBump();
+      return psPixels(it.file).then(function (img) {
+        return window.GTESplitsOCR.readBoard(img, rd, { onProgress: function (d, n) { it.done = d; it.total = n; psProgress(it); } });
+      });
+    }).then(function (b) {
+      it.book = b.book;
+      if (!b.sections.length) throw new Error("No DraftKings or Circa splits table found. Use a full-page screenshot of VSiN’s Betting Splits page (NBA, college basketball, college football or NFL).");
+      it.sections = b.sections.map(function (s) { return { sport: s.sport, label: s.label, date: s.date || psET(Date.now()).slice(0, 10), book: s.book || b.book, games: s.games, warn: s.warn, rows: null, state: "matching" }; });
+      it.status = "done"; psBump();
+      it.sections.forEach(function (s) { psMatch(s); });
+    }).catch(function (e) { it.status = "error"; it.err = String(e && e.message || e); psBump(); })
+      .then(function () { it.file = null; psNext(); });
+  }
+  function psProgress(it) {
+    var el = document.querySelector('[data-psprog="' + PS.files.indexOf(it) + '"]');
+    if (el) { el.value = it.done; el.max = it.total || 1; var t = el.nextElementSibling; if (t) t.textContent = it.done + " of " + it.total + " numbers"; }
+  }
+  function psMatch(s) {
+    psSlate(s.sport, s.date).then(function (sched) {
+      s.sched = sched;
+      var M = window.GTESplitsOCR.matchGames(s.games, sched);
+      s.rows = s.games.map(function (g, i) {
+        var m = M[i], r = { g: g, m: m.game ? m : null, pick: m.game ? m.game.id + (m.flipped ? "|f" : "") : "", on: false };
+        r.v = psVals(g, m.flipped);
+        r.flags = g.issues.slice();
+        if (!m.game) r.flags.unshift("no game on ESPN’s " + s.date + " schedule matched these names: pick it or leave it out");
+        else if (!m.sure) r.flags.unshift("check the game: the names were hard to read");
+        r.on = !!m.game && !r.flags.length;
+        return r;
+      });
+      s.state = "ready"; psBump();
+    }, function (e) { s.state = "error"; s.err = "Couldn’t load ESPN’s schedule (" + (e && e.message || e) + ")."; psBump(); });
+  }
+  var PS_F = ["sp_away_bets", "sp_home_bets", "sp_away_money", "sp_home_money", "tot_over_bets", "tot_under_bets", "tot_over_money", "tot_under_money", "sp_home_line", "total_line"];
+  var PS_PAIR = { sp_away_bets: "sp_home_bets", sp_home_bets: "sp_away_bets", sp_away_money: "sp_home_money", sp_home_money: "sp_away_money",
+                  tot_over_bets: "tot_under_bets", tot_under_bets: "tot_over_bets", tot_over_money: "tot_under_money", tot_under_money: "tot_over_money" };
+  function psVals(g, flip) {                    // VSiN's top row is the away team; if ESPN has them the other way, swap
+    var v = {}; PS_F.forEach(function (k) { v[k] = g[k]; });
+    if (flip) {
+      ["bets", "money"].forEach(function (w) { var a = v["sp_away_" + w]; v["sp_away_" + w] = v["sp_home_" + w]; v["sp_home_" + w] = a; });
+      if (v.sp_home_line != null) v.sp_home_line = -v.sp_home_line || 0;
+    }
+    return v;
+  }
+  function psGame(s, r) { if (!r.pick || !s.sched) return null; var id = r.pick.split("|")[0]; return s.sched.filter(function (g) { return g.id === id; })[0] || null; }
+  function psRowOK(s, r) { return !!psGame(s, r) && ["sp_away_bets", "sp_away_money", "tot_over_bets", "tot_over_money"].every(function (k) { return r.v[k] != null && r.v[PS_PAIR[k]] != null; }); }
+  // ---- publishing
+  function psPublish(fi, si) {
+    var s = PS.files[fi].sections[si], it = PS.files[fi];
+    var rows = s.rows.filter(function (r) { return r.on && psRowOK(s, r); }).map(function (r) {
+      var g = psGame(s, r), o = { away: g.code.away, home: g.code.home }; PS_F.forEach(function (k) { o[k] = r.v[k] == null ? null : +r.v[k]; }); return o;
+    });
+    if (!rows.length || s.busy) return;
+    s.busy = true; s.pubErr = ""; psBump();
+    SB.rpc("post_splits", { p_sport: s.sport, p_book: s.book, p_day: s.date, p_taken_et: it.taken.replace(" ", "T") + ":00", p_rows: rows }).then(function (r) {
+      s.busy = false;
+      if (r.error) { s.pubErr = r.error.message; psBump(); return; }
+      s.posted = { n: rows.length, keys: rows.map(function (x) { return x.away + " @ " + x.home; }), at: Date.now() };
+      state.splitsReq = 0; state.splitsAll = null;           // the Splits tab re-reads the new file
+      psLive(s);
+    }, function (e) { s.busy = false; s.pubErr = String(e && e.message || e); psBump(); });
+  }
+  function psLive(sec) {                       // read data/splits.json back from Supabase: what members get right now
+    PS.liveBusy = true; psBump();
+    SB.rpc("admin_splits").then(function (r) {
+      PS.liveBusy = false;
+      if (r.error) { PS.liveErr = r.error.message; psBump(); return; }
+      PS.live = r.data || {}; PS.liveErr = "";
+      if (sec && sec.posted) {
+        var part = ((PS.live.body || {})[sec.sport]) || {};
+        sec.posted.missing = sec.posted.keys.filter(function (k) { var g = part[k]; return !(g && g.books && g.books[sec.book]); });
+      }
+      psBump();
+    }, function (e) { PS.liveBusy = false; PS.liveErr = String(e && e.message || e); psBump(); });
+  }
+  // ---- the page
+  function psNum(fi, si, ri, k, v, w) {
+    return '<input class="ps-in' + (w ? " w" : "") + '" inputmode="decimal" aria-label="' + k.replace(/_/g, " ") + '" data-ps="' + fi + "," + si + "," + ri + "," + k + '" value="' + (v == null ? "" : esc(String(v))) + '">';
+  }
+  function psSection(fi, si) {
+    var it = PS.files[fi], s = it.sections[si], head = '<h3>' + esc(PS_SPORT[s.sport] || s.sport) + " · " + esc(PS_BOOK[s.book] || s.book) + " <small>· " + esc(s.label || "") + "</small></h3>";
+    if (s.state === "matching") return '<div class="panel">' + head + '<p class="note">Matching games to ESPN’s schedule…</p></div>';
+    if (s.state === "error") return '<div class="panel">' + head + '<p class="note"><b>' + esc(s.err) + "</b></p></div>";
+    var nOn = s.rows.filter(function (r) { return r.on && psRowOK(s, r); }).length, nFlag = s.rows.filter(function (r) { return r.flags.length; }).length;
+    var opts = function (r) {
+      var cur = r.pick, list = (r.m && r.m.options ? r.m.options : []).concat(s.sched).filter(function (g, i, a) { return a.indexOf(g) === i; });
+      return '<select class="ps-sel" data-pspick="' + fi + "," + si + "," + s.rows.indexOf(r) + '" aria-label="Which game"><option value="">Not on the schedule (leave out)</option>' + list.map(function (g) {
+        return '<option value="' + esc(g.id) + '"' + (cur.split("|")[0] === g.id ? " selected" : "") + ">" + esc(g.away.short + " @ " + g.home.short) + "</option>";
+      }).join("") + "</select>";
+    };
+    var body = s.rows.map(function (r, ri) {
+      var g = psGame(s, r), ok = psRowOK(s, r), v = r.v;
+      return '<tr class="' + (r.flags.length ? "ps-flag" : "") + (r.on && ok ? "" : " ps-off") + '">' +
+        '<td><input type="checkbox" data-pson="' + fi + "," + si + "," + ri + '"' + (r.on && ok ? " checked" : "") + (ok ? "" : " disabled") + ' aria-label="Publish this game"></td>' +
+        '<td class="ps-game">' + opts(r) + '<small>Read: ' + esc(r.g.away) + " / " + esc(r.g.home) + "</small>" + (r.flags.length ? '<em>⚠ ' + esc(r.flags.join("; ")) + "</em>" : "") + "</td>" +
+        "<td>" + psNum(fi, si, ri, "sp_home_line", v.sp_home_line, 1) + "</td><td>" + psNum(fi, si, ri, "total_line", v.total_line, 1) + "</td>" +
+        "<td>" + psNum(fi, si, ri, "sp_away_bets", v.sp_away_bets) + psNum(fi, si, ri, "sp_home_bets", v.sp_home_bets) + "</td>" +
+        "<td>" + psNum(fi, si, ri, "sp_away_money", v.sp_away_money) + psNum(fi, si, ri, "sp_home_money", v.sp_home_money) + "</td>" +
+        "<td>" + psNum(fi, si, ri, "tot_over_bets", v.tot_over_bets) + psNum(fi, si, ri, "tot_under_bets", v.tot_under_bets) + "</td>" +
+        "<td>" + psNum(fi, si, ri, "tot_over_money", v.tot_over_money) + psNum(fi, si, ri, "tot_under_money", v.tot_under_money) + "</td></tr>";
+    }).join("");
+    var res = "";
+    if (s.pubErr) res = '<p class="ps-res bad"><b>Not published:</b> ' + esc(s.pubErr) + (/not allowed|function .* does not exist|post_splits/.test(s.pubErr) ? " (has supabase_splits.sql been run in Supabase, and is this the owner account?)" : "") + "</p>";
+    else if (s.posted && s.posted.missing) res = s.posted.missing.length
+      ? '<p class="ps-res bad"><b>Published, but ' + s.posted.missing.length + " game" + (s.posted.missing.length > 1 ? "s aren’t" : " isn’t") + " in the live file:</b> " + esc(s.posted.missing.join(", ")) + "</p>"
+      : '<p class="ps-res good"><b>✓ Live for members:</b> all ' + s.posted.n + " games, checked in the site’s splits file just now.</p>";
+    else if (s.posted) res = '<p class="ps-res">Published ' + s.posted.n + " games. Checking the live file…</p>";
+    return '<div class="panel ps-sec">' + head +
+      '<p class="note">Slate date <b>' + esc(s.date) + "</b> · screenshot taken <b>" + esc(psNice(it.taken)) + "</b> · " + s.rows.length + " games read" +
+      (nFlag ? " · <b>" + nFlag + " flagged</b>: they’re highlighted and left unticked; check the numbers against the screenshot, fix any, then tick them." : " · nothing flagged.") +
+      (s.warn ? " <b>" + esc(s.warn) + "</b>" : "") + "</p>" +
+      '<div class="scroll" tabindex="0" role="region" aria-label="Splits read from the screenshot, scrolls sideways"><table class="st-tbl ps-tbl"><thead><tr><th></th><th>Game (away @ home)</th><th>Home spread</th><th>Total</th><th>Spread tickets<br><small>away / home</small></th><th>Spread money<br><small>away / home</small></th><th>Total tickets<br><small>over / under</small></th><th>Total money<br><small>over / under</small></th></tr></thead><tbody>' + body + "</tbody></table></div>" +
+      '<div class="ps-act"><button type="button" class="btn" data-pspub="' + fi + "," + si + '"' + (nOn && !s.busy ? "" : " disabled") + ">" + (s.busy ? "Publishing…" : "Publish " + nOn + " " + esc(PS_SPORT[s.sport] || s.sport) + " game" + (nOn === 1 ? "" : "s") + " (" + esc(PS_BOOK[s.book] || s.book) + ")") + "</button>" + res + "</div></div>";
+  }
+  function psLiveHtml() {
+    var L = PS.live, b = L && L.body;
+    if (PS.liveErr) return '<p class="note"><b>Couldn’t read what’s live:</b> ' + esc(PS.liveErr) + (/admin_splits|does not exist/.test(PS.liveErr) ? " Run supabase_splits.sql in Supabase (SQL Editor) once." : "") + "</p>";
+    if (!L) return '<p class="note">' + (PS.liveBusy ? "Checking…" : "") + "</p>";
+    if (!b) return '<p class="note">No splits file on the site yet.</p>';
+    return '<div class="st-tiles">' + ["nba", "cbb", "cfb", "nfl"].map(function (sp) {
+      var part = b[sp] || {}, keys = Object.keys(part), last = "";
+      keys.forEach(function (k) { var t = part[k] && part[k].taken; if (t) last = t; });
+      return '<div class="st-t"><i>' + esc(PS_SPORT[sp]) + "</i><b>" + keys.length + "</b><small>" + (keys.length ? "games live" + (last ? " · latest " + esc(last) : "") : "none live") + "</small></div>";
+    }).join("") + '</div><p class="note">File last updated ' + esc(L.updated_at ? new Date(L.updated_at).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" }) : "?") + ".</p>";
+  }
+  function renderPostSplits(el) {
+    if (!AUTH.admin || !SB) { el.innerHTML = '<div class="empty"><h2>Owner only</h2><p>Log in with the owner account to post splits.</p></div>'; return; }
+    if (el.__psVer === PS.ver && el.querySelector(".ps-root")) return;   // keep what's being typed when the page re-renders
+    if (!PS.live && !PS.liveBusy && !PS.liveErr) psLive();
+    var files = PS.files.map(function (it, fi) {
+      var head = '<b>' + esc(it.name) + "</b>" + (it.book ? " · " + esc(PS_BOOK[it.book]) : "");
+      if (it.status === "queued") return '<div class="panel"><p class="note">' + head + " · waiting…</p></div>";
+      if (it.status === "loading") return '<div class="panel"><p class="note">' + head + " · loading the reader (about 20 MB the first time, then it’s saved in this browser)…</p></div>";
+      if (it.status === "reading") return '<div class="panel"><p class="note">' + head + ' · reading… <progress data-psprog="' + fi + '" value="' + it.done + '" max="' + (it.total || 1) + '"></progress> <span>' + it.done + " of " + (it.total || "?") + " numbers</span></p><p class=\"note\">About a minute or two for a full page. Keep this tab open.</p></div>";
+      if (it.status === "error") return '<div class="panel"><p class="note">' + head + " · <b>" + esc(it.err) + "</b></p></div>";
+      return it.sections.map(function (s, si) { return psSection(fi, si); }).join("");
+    }).join("");
+    el.innerHTML = '<div class="ps-root"><div class="cards"><div class="panel"><h3>Post betting splits</h3>' +
+      '<p class="note">Add full-page screenshots of VSiN’s Betting Splits (DraftKings or Circa). They’re read here in your browser, matched to ESPN’s schedule, and shown below for checking. Nothing goes on the site until you press Publish.</p>' +
+      '<label class="ps-drop" tabindex="0"><input type="file" accept="image/*" multiple hidden id="psFile"><b>Choose screenshots</b><span>or drop them here</span></label>' +
+      '<h3 class="ps-h">Live on the site now <button type="button" class="linkish" id="psRe">Check again</button></h3>' + psLiveHtml() + "</div></div>" +
+      '<div class="cards">' + files + "</div></div>";
+    el.__psVer = PS.ver;
+    bindPostSplits(el);
+  }
+  function bindPostSplits(el) {
+    var inp = el.querySelector("#psFile"), drop = el.querySelector(".ps-drop");
+    if (inp) inp.addEventListener("change", function () { psAdd(inp.files); inp.value = ""; });
+    if (drop) {
+      drop.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); inp.click(); } });
+      drop.addEventListener("dragover", function (e) { e.preventDefault(); drop.classList.add("on"); });
+      drop.addEventListener("dragleave", function () { drop.classList.remove("on"); });
+      drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("on"); psAdd(e.dataTransfer.files); });
+    }
+    var re = el.querySelector("#psRe"); if (re) re.addEventListener("click", function () { psLive(); });
+    el.querySelectorAll("[data-ps]").forEach(function (x) {
+      x.addEventListener("change", function () {
+        var p = x.getAttribute("data-ps").split(","), s = PS.files[+p[0]].sections[+p[1]], r = s.rows[+p[2]], k = p[3];
+        var t = x.value.trim(), v = t === "" ? null : +t.replace(/[^0-9.+-]/g, "");
+        if (v != null && isNaN(v)) v = null;
+        if (PS_PAIR[k]) { if (v != null) v = Math.max(0, Math.min(100, Math.round(v))); r.v[k] = v; r.v[PS_PAIR[k]] = v == null ? null : 100 - v; }
+        else r.v[k] = v;
+        r.edited = true; psBump();
+      });
+    });
+    el.querySelectorAll("[data-pson]").forEach(function (x) {
+      x.addEventListener("change", function () { var p = x.getAttribute("data-pson").split(","); PS.files[+p[0]].sections[+p[1]].rows[+p[2]].on = x.checked; psBump(); });
+    });
+    el.querySelectorAll("[data-pspick]").forEach(function (x) {
+      x.addEventListener("change", function () {
+        var p = x.getAttribute("data-pspick").split(","), s = PS.files[+p[0]].sections[+p[1]], r = s.rows[+p[2]];
+        var g = s.sched.filter(function (y) { return y.id === x.value; })[0];
+        if (!g) { r.pick = ""; r.on = false; psBump(); return; }
+        var sc = function (a, h) { return window.GTESplitsOCR.teamScore(r.g.away, a) + window.GTESplitsOCR.teamScore(r.g.home, h); };
+        var flip = sc(g.home, g.away) > sc(g.away, g.home) + 0.05;
+        if (!r.edited) r.v = psVals(r.g, flip);
+        r.pick = g.id + (flip ? "|f" : ""); r.on = true; psBump();
+      });
+    });
+    el.querySelectorAll("[data-pspub]").forEach(function (x) {
+      x.addEventListener("click", function () { var p = x.getAttribute("data-pspub").split(","); psPublish(+p[0], +p[1]); });
+    });
+  }
   function render() {
     document.body.classList.remove("on-game");
     renderMain();
@@ -5295,6 +5589,7 @@
     el.setAttribute("aria-labelledby", "tab-" + state.view);
     if (state.view === "mybets") { renderMyBets(el); return; }
     if (state.view === "stats") { renderStats(el); return; }
+    if (state.view === "postsplits") { renderPostSplits(el); return; }
     if (state.view === "bank") { renderBank(el); return; }
     if (state.view === "splits") { renderSplitsPage(el); return; }
     if (!state.data && state.load === "loading") {
@@ -5890,3 +6185,454 @@
   if (location.hash === "#home") showHome(true);
   else if (!location.hash && storeGet("gte.member") !== "1") showHome(true, true);
 })();
+/* GainTheEdge: read VSiN betting-splits screenshots in the browser (Dec 1 2026).
+ * Layout: each sport section starts with a header band (black label on the left, then a colored bar split into 9 equal
+ * columns: SPREAD HANDLE BETS | TOTAL HANDLE BETS | MONEY HANDLE BETS). Green bar = DraftKings, blue bar = Circa.
+ * Each team row has light-gray number boxes in the SPREAD / TOTAL / MONEY columns; two rows make a game (away on top).
+ * Text is read cell by cell with the PP-OCRv3 recognition model (onnxruntime-web), restricted to plain ASCII.
+ * Works the same in Node (tests) and the browser: images are {width, height, data: RGBA bytes}.
+ */
+(function (root, factory) {
+  if (typeof module === "object" && module.exports) module.exports = factory();
+  else root.GTESplitsOCR = factory();
+})(typeof self !== "undefined" ? self : this, function () {
+  "use strict";
+  var COLS = ["sp", "sh", "sb", "t", "th", "tb", "ml", "mh", "mb"];
+
+  function lum(d, i) { return 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2]; }
+  function sat(d, i) {
+    var r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    return mx < 70 ? 0 : (mx - mn) / mx;
+  }
+  // "Box gray": the fill of the SPREAD/TOTAL/MONEY boxes, about (220-235, 221-236, 225-240), not white, not colored.
+  function boxGray(d, i) {
+    var r = d[i], g = d[i + 1], b = d[i + 2], mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+    return mn >= 205 && mx <= 242 && mx - mn <= 16;
+  }
+
+  // ------------------------------------------------------------------ layout
+  function findBands(img) {
+    var W = img.width, H = img.height, d = img.data, rows = [];
+    for (var y = 0; y < H; y++) {
+      var n = 0, gsum = 0, bsum = 0, rsum = 0, xs = -1, xe = -1, o = y * W * 4;
+      for (var x = 0; x < W; x += 2) {
+        var i = o + x * 4;
+        if (sat(d, i) > 0.33) { n++; rsum += d[i]; gsum += d[i + 1]; bsum += d[i + 2]; if (xs < 0) xs = x; xe = x; }
+      }
+      rows.push(n * 2 > W * 0.28 ? { y: y, xs: xs, xe: xe, hue: gsum > bsum && gsum > rsum ? "g" : bsum > gsum && bsum > rsum ? "b" : "r" } : null);
+    }
+    var bands = [], cur = null;
+    for (y = 0; y < H; y++) {
+      var r = rows[y];
+      if (r && cur && y - cur.y1 <= 2 && r.hue === cur.hue) { cur.y1 = y; cur.xsL.push(r.xs); cur.xeL.push(r.xe); }
+      else if (r) { cur = { y0: y, y1: y, hue: r.hue, xsL: [r.xs], xeL: [r.xe] }; bands.push(cur); }
+    }
+    var med = function (a) { a = a.slice().sort(function (p, q) { return p - q; }); return a[a.length >> 1]; };
+    var out = [];
+    bands.forEach(function (b) {
+      var h = b.y1 - b.y0 + 1;
+      if (h < 8 || h > 90 || b.hue === "r") return;
+      // The colored bar's true edges: walk the band's middle row from its median extent.
+      var ym = (b.y0 + b.y1) >> 1, o = ym * W * 4, xs = med(b.xsL), xe = med(b.xeL);
+      while (xs > 0 && sat(d, o + (xs - 1) * 4) > 0.33) xs--;
+      while (xe < W - 1 && sat(d, o + (xe + 1) * 4) > 0.33) xe++;
+      // ...but the bar has white words in it: take the outermost colored pixels of the middle row.
+      var cnt = 0; for (var x = xs; x <= xe; x++) if (sat(d, o + x * 4) > 0.33) cnt++;
+      if (cnt < (xe - xs) * 0.55) return;
+      // A black label area must sit just left of the bar (that's what makes it a splits header, not an ad).
+      var dark = 0, tot = 0, lw = Math.round((xe - xs) * 0.25);
+      for (x = Math.max(0, xs - lw); x < xs - 3; x++) { tot++; if (lum(d, o + x * 4) < 70) dark++; }
+      if (!tot || dark / tot < 0.6) return;
+      // the label's left edge: walk left along a row near the band's top (above the white label text), allowing small gaps
+      var ot = (b.y0 + 2) * W * 4, left = xs - 3, miss = 0;
+      while (left > 0 && miss < 4) { if (lum(d, ot + (left - 1) * 4) < 90) miss = 0; else miss++; left--; }
+      left += miss;
+      out.push({ y0: b.y0, y1: b.y1, xs: xs, xe: xe, left: left, book: b.hue === "g" ? "DK" : "CIRCA" });
+    });
+    return out;
+  }
+
+  // Team rows under one band: runs of "box gray" in the SPREAD, TOTAL and MONEY columns at once.
+  function findRows(img, band, yEnd) {
+    var W = img.width, d = img.data, cw = (band.xe - band.xs) / 9, bh = band.y1 - band.y0 + 1;
+    var cols = [0, 3, 6].map(function (k) { var c = band.xs + cw * (k + 0.5); return [Math.round(c - cw * 0.28), Math.round(c + cw * 0.28)]; });
+    var on = [];
+    for (var y = band.y1 + 1; y < yEnd; y++) {
+      var ok = 0, o = y * W * 4;
+      for (var k = 0; k < 3; k++) {
+        var n = 0, t = 0;
+        for (var x = cols[k][0]; x <= cols[k][1]; x++) { t++; if (boxGray(d, o + x * 4)) n++; }
+        if (n / t > 0.35) ok++;
+      }
+      on.push(ok >= 2 ? 1 : 0);
+    }
+    var rows = [], s = -1, gapRows = 0;
+    for (var i = 0; i <= on.length; i++) {
+      if (i < on.length && on[i]) { if (s < 0) s = i; gapRows = 0; continue; }
+      if (s >= 0) {
+        var y0 = band.y1 + 1 + s, y1 = band.y1 + i, h = y1 - y0 + 1;
+        // a box is roughly the band's height (0.45x-1.6x); thin full-width separators are much shorter
+        if (h >= bh * 0.45 && h <= bh * 1.8) rows.push({ y0: y0, y1: y1 });
+        s = -1;
+      }
+      gapRows++;
+      if (rows.length && gapRows > bh * 3.5) break;          // end of the table
+    }
+    return rows;
+  }
+
+  function layout(img) {
+    var bands = findBands(img), secs = [];
+    for (var i = 0; i < bands.length; i++) {
+      var b = bands[i], end = i + 1 < bands.length ? bands[i + 1].y0 : img.height;
+      secs.push({ band: b, rows: findRows(img, b, end) });
+    }
+    var books = {}; bands.forEach(function (b) { books[b.book] = (books[b.book] || 0) + 1; });
+    var book = Object.keys(books).sort(function (a, c) { return books[c] - books[a]; })[0] || null;
+    return { book: book, sections: secs };
+  }
+
+  // ------------------------------------------------------------------ crops
+  function crop(img, x0, y0, x1, y1) {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0));
+    x1 = Math.min(img.width, Math.round(x1)); y1 = Math.min(img.height, Math.round(y1));
+    var w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), out = new Uint8ClampedArray(w * h * 4);
+    for (var y = 0; y < h; y++) out.set(img.data.subarray(((y0 + y) * img.width + x0) * 4, ((y0 + y) * img.width + x0 + w) * 4), y * w * 4);
+    return { width: w, height: h, data: out };
+  }
+  // The dark text inside a region (box fills, white, light borders excluded): {x0,y0,x1,y1} or null.
+  function textBox(img, x0, y0, x1, y1, thr, noColor) {
+    x0 = Math.max(0, Math.round(x0)); y0 = Math.max(0, Math.round(y0)); x1 = Math.min(img.width, Math.round(x1)); y1 = Math.min(img.height, Math.round(y1));
+    var d = img.data, W = img.width, bx0 = 1e9, by0 = 1e9, bx1 = -1, by1 = -1, colN = [];
+    for (var y = y0; y < y1; y++) for (var x = x0; x < x1; x++) {
+      var ii = (y * W + x) * 4;
+      if (lum(d, ii) < thr && !(noColor && sat(d, ii) > 0.3)) { if (x < bx0) bx0 = x; if (x > bx1) bx1 = x; if (y < by0) by0 = y; if (y > by1) by1 = y; }
+    }
+    return bx1 < 0 ? null : { x0: bx0, y0: by0, x1: bx1 + 1, y1: by1 + 1 };
+  }
+  // The sign of a number from the shape of its first glyph: "-" is a short flat bar, "+" a cross about half the digit
+  // height, a digit is full height. The recognizer often drops these tiny signs; the shape is reliable.
+  function signOf(img, tb) {
+    if (!tb) return null;
+    var d = img.data, W = img.width, T = 205, x, y, start = -1, end = -1;
+    var dark = function (x, y) { var i = (y * W + x) * 4; return lum(d, i) < T && sat(d, i) <= 0.3; };
+    var y0 = tb.y0 - 1, y1 = tb.y1 + 1;
+    for (x = tb.x0 - 1; x < tb.x1 + 1; x++) {
+      var any = false; for (y = y0; y < y1; y++) if (dark(x, y)) { any = true; break; }
+      if (any && start < 0) start = x;
+      if (!any && start >= 0) { end = x; break; }
+    }
+    if (start < 0) return null; if (end < 0) end = tb.x1;
+    var gy0 = 1e9, gy1 = -1, ty0 = 1e9, ty1 = -1;
+    for (x = start; x < end; x++) for (y = y0; y < y1; y++) if (dark(x, y)) { if (y < gy0) gy0 = y; if (y > gy1) gy1 = y; }
+    for (x = tb.x0; x < tb.x1; x++) for (y = y0; y < y1; y++) if (dark(x, y)) { if (y < ty0) ty0 = y; if (y > ty1) ty1 = y; }
+    var gh = gy1 - gy0 + 1, gw = end - start, r = gh / Math.max(1, ty1 - ty0 + 1);
+    if (gw > (ty1 - ty0 + 1) * 1.1) return "";            // glyphs ran together: no call
+    if (r <= 0.36) return "-";
+    if (r < 0.8) return "+";
+    return "";
+  }
+  // Every cell to read: the band label, then each row's name and the numbers we use (money handle/bets are skipped).
+  var READ = { sp: 1, sh: 1, sb: 1, t: 1, th: 1, tb: 1, ml: 1 };
+  function cells(img, L, only) {
+    var list = [];
+    L.sections.forEach(function (S, si) {
+      var b = S.band, cw = (b.xe - b.xs) / 9, lw = b.xs - b.left;
+      if (only === "labels") { list.push({ si: si, ri: -1, key: "label", img: invertIf(crop(img, b.left + 2, b.y0, b.xs - 2, b.y1 + 1)) }); return; }
+      if (only && !only[si]) return;
+      S.rows.forEach(function (r, ri) {
+        var h = r.y1 - r.y0 + 1, pad = Math.round(h * 0.3);
+        var nb = textBox(img, b.left + lw * 0.2, r.y0 - pad, b.xs - 2, r.y1 + pad + 1, 175);
+        if (nb) { var m = (nb.y1 - nb.y0) * 0.35; list.push({ si: si, ri: ri, key: "name", img: crop(img, nb.x0 - m, nb.y0 - m, nb.x1 + m, nb.y1 + m) }); }
+        for (var k = 0; k < 9; k++) {
+          if (!READ[COLS[k]]) continue;
+          var c = b.xs + cw * (k + 0.5), tb = textBox(img, c - cw * 0.45, r.y0 - 1, c + cw * 0.45, r.y1 + 2, 150, true);
+          if (!tb) continue;
+          var th = tb.y1 - tb.y0, mx = th * 0.45, my = th * 0.4;
+          var cell = { si: si, ri: ri, key: COLS[k], img: decolor(crop(img, tb.x0 - mx, tb.y0 - my, tb.x1 + mx, tb.y1 + my)) };
+          if (k === 0 || k === 6) cell.sign = signOf(img, tb);
+          list.push(cell);
+        }
+      });
+    });
+    return list;
+  }
+  function decolor(c) {                                  // the little red/green arrows next to numbers -> white
+    var d = c.data; for (var i = 0; i < d.length; i += 4) if (sat(d, i) > 0.3) { d[i] = d[i + 1] = d[i + 2] = 255; }
+    return c;
+  }
+  function invertIf(c) {                                  // white-on-black label -> black-on-white (reads better)
+    var d = c.data, s = 0; for (var i = 0; i < d.length; i += 4) s += lum(d, i);
+    if (s / (d.length / 4) < 128) for (i = 0; i < d.length; i += 4) { d[i] = 255 - d[i]; d[i + 1] = 255 - d[i + 1]; d[i + 2] = 255 - d[i + 2]; }
+    return c;
+  }
+
+  // ------------------------------------------------------------------ recognition (PP-OCRv3 rec, CTC)
+  var ALLOWED = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789%+-.,()&'/: ";
+  function Reader(ort, session, chars) {
+    this.ort = ort; this.s = session;
+    this.chars = ["blank"].concat(chars, [" "]);
+    var ok = {}; for (var i = 0; i < ALLOWED.length; i++) ok[ALLOWED[i]] = 1;
+    this.allow = []; for (i = 0; i < this.chars.length; i++) if (i === 0 || ok[this.chars[i]]) this.allow.push(i);
+  }
+  Reader.prototype.tensor = function (batch, W) {
+    var H = 48, n = batch.length, f = new Float32Array(n * 3 * H * W);
+    batch.forEach(function (c, bi) {
+      var w = Math.min(W, Math.max(1, Math.ceil(H * c.width / c.height))), sx = c.width / w, sy = c.height / H, d = c.data;
+      for (var y = 0; y < H; y++) {
+        var fy = (y + 0.5) * sy - 0.5, y0 = Math.max(0, Math.floor(fy)), y1 = Math.min(c.height - 1, y0 + 1), wy = Math.max(0, fy - y0);
+        for (var x = 0; x < w; x++) {
+          var fx = (x + 0.5) * sx - 0.5, x0 = Math.max(0, Math.floor(fx)), x1 = Math.min(c.width - 1, x0 + 1), wx = Math.max(0, fx - x0);
+          for (var ch = 0; ch < 3; ch++) {
+            var a = d[(y0 * c.width + x0) * 4 + ch], b2 = d[(y0 * c.width + x1) * 4 + ch], c2 = d[(y1 * c.width + x0) * 4 + ch], e = d[(y1 * c.width + x1) * 4 + ch];
+            var v = (a * (1 - wx) + b2 * wx) * (1 - wy) + (c2 * (1 - wx) + e * wx) * wy;
+            f[((bi * 3 + (2 - ch)) * H + y) * W + x] = (v / 255 - 0.5) / 0.5;      // model expects BGR
+          }
+        }
+      }
+      // rapidocr pads with zeros (= mid gray after normalizing): leave the rest of the row at 0
+    });
+    return new this.ort.Tensor("float32", f, [n, 3, H, W]);
+  };
+  Reader.prototype.decode = function (out, n) {
+    var dims = out.dims, T = dims[1], C = dims[2], data = out.data, res = [];
+    for (var b = 0; b < n; b++) {
+      var s = "", last = -1, ps = 0, pn = 0;
+      for (var t = 0; t < T; t++) {
+        var o = (b * T + t) * C, best = 0, bv = -1e9;
+        for (var k = 0; k < this.allow.length; k++) { var j = this.allow[k], v = data[o + j]; if (v > bv) { bv = v; best = j; } }
+        if (best !== 0 && best !== last) { s += this.chars[best]; ps += bv; pn++; }
+        last = best;
+      }
+      res.push({ text: s.trim(), score: pn ? ps / pn : 0 });
+    }
+    return res;
+  };
+  Reader.prototype.read = async function (crops, onProgress) {
+    var idx = crops.map(function (c, i) { return i; }), self = this, out = new Array(crops.length), done = 0;
+    idx.sort(function (a, b) { return crops[a].width / crops[a].height - crops[b].width / crops[b].height; });
+    var B = 16;
+    for (var i = 0; i < idx.length; i += B) {
+      var part = idx.slice(i, i + B), batch = part.map(function (k) { return crops[k]; });
+      var mr = Math.max.apply(null, batch.map(function (c) { return c.width / c.height; }).concat([3.2]));
+      var W = Math.min(1600, Math.ceil(48 * mr / 8) * 8);
+      var feeds = {}; feeds[self.s.inputNames[0]] = self.tensor(batch, W);
+      var r = await self.s.run(feeds), o = r[self.s.outputNames[0]];
+      self.decode(o, batch.length).forEach(function (v, j) { out[part[j]] = v; });
+      done += part.length; if (onProgress) onProgress(done, crops.length);
+      await new Promise(function (r) { setTimeout(r, 0); });     // let the page breathe between batches
+    }
+    return out;
+  };
+
+  // ------------------------------------------------------------------ turning text into numbers
+  function pct(t) {
+    var m = String(t || "").replace(/\s/g, "").match(/^(\d{1,3})%/);
+    if (!m) { m = String(t || "").replace(/\s/g, "").match(/^(\d{1,3})$/); if (!m) return null; }
+    var v = +m[1]; return v <= 100 ? v : null;
+  }
+  function line(t) {                                     // a spread or total: "-3.5", "+10", "0", "PK"
+    var s = String(t || "").replace(/\s/g, "").replace(/,/g, "").replace(/^[^0-9+\-.P]+/, "");
+    if (/^PK/i.test(s)) return { sign: "", v: 0 };
+    var m = s.match(/^([+-]?)(\d{1,3}(?:\.5)?)(?![0-9])/);
+    return m ? { sign: m[1], v: +m[2] } : null;
+  }
+  function money(t, shape) {
+    var s = String(t || "").replace(/\s/g, "").replace(/[,.]/g, ""), m = s.match(/^([+-]?)(\d{3,5})$/);
+    if (!m) return null;
+    var sign = shape === "-" || shape === "+" ? shape : m[1];
+    if (!sign) return null;
+    var v = +m[2]; if (shape && !m[1] && v >= 1000 && /^[14]/.test(m[2]) && v > 3000) v = +m[2].slice(1);   // "+" read as a digit
+    return (sign === "-" ? -1 : 1) * v;
+  }
+  // Possible spread magnitudes for one cell: what was read, and, when the shape says there's a sign but the text starts
+  // with a digit, the same number without its first digit (the sign read as "4", "1" or "7").
+  function mags(t, shape) {
+    var s = String(t || "").replace(/\s/g, "").replace(/,/g, ""), out = [];
+    if (/^PK/i.test(s)) return [0];
+    var m = s.match(/^([+-]?)(\d{1,3}(?:\.5)?)(?![0-9])/); if (!m) return out;
+    var v = +m[2]; if (v <= 60) out.push(v);
+    if ((shape === "+" || shape === "-") && !m[1] && m[2].length >= 2) {
+      var w = +m[2].slice(1); if (!isNaN(w) && w <= 60 && m[2].slice(1)[0] !== ".") out.push(w);
+    }
+    return out;
+  }
+  function pair(ta, tb, what, issues, sa, sb) {
+    var a = pct(ta), b = pct(tb);
+    if (a != null && b != null && Math.abs(a + b - 100) <= 1) return [a, b];
+    if (a != null && b != null) {                        // one of them is misread: keep the clearer read, flag it
+      issues.push(what + " didn't add to 100 (" + a + " + " + b + "), check");
+      return (sa || 0) >= (sb || 0) ? [a, 100 - a] : [100 - b, b];
+    }
+    if (a != null) return [a, 100 - a];
+    if (b != null) return [100 - b, b];
+    issues.push(what + " not read"); return [null, null];
+  }
+  function sportOf(label) {
+    var u = String(label || "").toUpperCase().replace(/\s/g, "");
+    if (/^NFL/.test(u)) return "nfl";
+    if (/^(CFB|NCAAF)/.test(u)) return "cfb";
+    if (/^NBA/.test(u)) return "nba";
+    if (/^(CBB|NCAAB|NCAAM|CBK)/.test(u)) return "cbb";
+    return null;
+  }
+  function dateOf(label, now) {                          // "CFB - SATURDAY, NOV 28" -> "2026-11-28"
+    var m = String(label || "").toUpperCase().match(/(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)[A-Z]*\.?\s*(\d{1,2})/);
+    if (!m) return null;
+    var mo = "JANFEBMARAPRMAYJUNJULAUGSEPOCTNOVDEC".indexOf(m[1]) / 3, now2 = now || new Date(), y = now2.getFullYear();
+    if (mo === 0 && now2.getMonth() === 11) y++; if (mo === 11 && now2.getMonth() === 0) y--;
+    return y + "-" + String(mo + 1).padStart(2, "0") + "-" + String(+m[2]).padStart(2, "0");
+  }
+  // One game from its two rows (top = away on VSiN). Home spread: - = home favored.
+  function probit(p) {                                   // inverse normal CDF (Acklam), enough for this
+    var a = [-39.69683028665376, 220.9460984245205, -275.9285104469687, 138.357751867269, -30.66479806614716, 2.506628277459239],
+        b = [-54.47609879822406, 161.5858368580409, -155.6989798598866, 66.80131188771972, -13.28068155288572],
+        c = [-0.007784894002430293, -0.3223964580411365, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783],
+        e = [0.007784695709041462, 0.3224671290700398, 2.445134137142996, 3.754408661907416], q, r;
+    p = Math.min(0.995, Math.max(0.005, p));
+    if (p < 0.02425) { q = Math.sqrt(-2 * Math.log(p)); return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((e[0] * q + e[1]) * q + e[2]) * q + e[3]) * q + 1); }
+    if (p > 1 - 0.02425) return -probit(1 - p);
+    q = p - 0.5; r = q * q;
+    return (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q / (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+  }
+  function altMags(m) {                                  // readings one glyph away: 1<->7, a lost or extra leading digit
+    var s = String(m), out = [m], sw = { "1": "7", "7": "1" };
+    for (var i = 0; i < s.length; i++) if (sw[s[i]]) out.push(+(s.slice(0, i) + sw[s[i]] + s.slice(i + 1)));
+    if (s.length >= 2 && s[1] !== ".") out.push(+s.slice(1));
+    return out.filter(function (v) { return !isNaN(v) && v <= 60; });
+  }
+  function game(A, B, sport) {
+    var issues = [], g = { away: A.name, home: B.name, issues: issues };
+    var sb = pair(A.sb, B.sb, "spread bets", issues, A.sb_score, B.sb_score), sh = pair(A.sh, B.sh, "spread money", issues, A.sh_score, B.sh_score);
+    var tb = pair(A.tb, B.tb, "total bets", issues, A.tb_score, B.tb_score), th = pair(A.th, B.th, "total money", issues, A.th_score, B.th_score);
+    g.sp_away_bets = sb[0]; g.sp_home_bets = sb[1]; g.sp_away_money = sh[0]; g.sp_home_money = sh[1];
+    g.tot_over_bets = tb[0]; g.tot_under_bets = tb[1]; g.tot_over_money = th[0]; g.tot_under_money = th[1];
+    // Spread: the magnitude both rows agree on, the sign from the glyph shapes (then the moneyline).
+    var ca = mags(A.sp, A.sp_sign), cb = mags(B.sp, B.sp_sign), mag = null;
+    var common = ca.filter(function (v) { return cb.indexOf(v) >= 0; });
+    if (common.length) mag = common[0];
+    else if (ca.length || cb.length) { mag = (ca.length ? ca : cb)[0]; issues.push("the two spreads differ (" + (A.sp || "?") + " / " + (B.sp || "?") + ")"); }
+    // Who's favored: every clue votes (glyph shapes, the signs the model read, both moneylines). + = home favored.
+    var vote = 0, against = 0, votes = [];
+    function v(sign, homeRow, w) { if (sign !== "-" && sign !== "+") return; var x = ((sign === "-") === homeRow ? 1 : -1) * w; votes.push(x); vote += x; }
+    var lead = function (t) { t = String(t || "").trim(); return t[0] === "-" || t[0] === "+" ? t[0] : null; };
+    v(A.sp_sign, false, 1); v(B.sp_sign, true, 1); v(lead(A.sp), false, 0.7); v(lead(B.sp), true, 0.7);
+    v(A.ml_sign, false, 0.8); v(B.ml_sign, true, 0.8); v(lead(A.ml), false, 0.6); v(lead(B.ml), true, 0.6);
+    votes.forEach(function (x) { if (vote && (x > 0) !== (vote > 0)) against += Math.abs(x); });
+    var tot = votes.reduce(function (a, x) { return a + Math.abs(x); }, 0);
+    var sg = vote > 0 ? -1 : vote < 0 ? 1 : null;          // +1: home spread positive (away favored)
+    if (sg != null && mag && against >= tot / 3) issues.push("check who's favored (the signs disagree)");
+    var ma = money(A.ml, A.ml_sign), mb = money(B.ml, B.ml_sign);
+    // The moneyline implies a spread (football ~14 pts per standard deviation, basketball ~11-12). A read far from it is
+    // probably a misread digit (this font's 7 looks like a 1): offer the closest reading and flag it.
+    if (ma != null && mb != null && (ma < 0) !== (mb < 0) && mag != null && mag !== 0) {
+      var ip = function (m) { return m < 0 ? -m / (-m + 100) : 100 / (m + 100); };
+      var pf = Math.max(ip(ma), ip(mb)) / (ip(ma) + ip(mb)), sd = sport === "nba" ? 12 : sport === "cbb" ? 11 : 14;
+      var imp = sd * probit(pf), cand = altMags(mag);
+      if (Math.abs(mag - imp) > Math.max(3, imp * 0.4)) {
+        var best = cand.reduce(function (p, q) { return Math.abs(q - imp) < Math.abs(p - imp) ? q : p; }, mag);
+        issues.push("spread read as " + mag + (best !== mag ? ", using " + best : "") + " (the moneyline suggests about " + Math.round(imp) + "), check");
+        mag = best;
+      }
+    }
+    if (mag === 0) g.sp_home_line = 0;
+    else if (mag != null && sg != null) {
+      g.sp_home_line = sg * mag;
+    } else { g.sp_home_line = null; issues.push("spread not read"); }
+    var ta = line(A.t), tb2 = line(B.t);
+    g.total_line = ta && tb2 && ta.v === tb2.v ? ta.v : ta && !tb2 ? ta.v : tb2 && !ta ? tb2.v : ta && tb2 ? null : null;
+    if (ta && tb2 && ta.v !== tb2.v) issues.push("the two totals differ (" + A.t + " / " + B.t + ")");
+    if (g.total_line == null && !(ta && tb2 && ta.v !== tb2.v)) issues.push("total not read");
+    if (g.total_line != null && (g.total_line < 20 || g.total_line > 300)) { issues.push("total looks wrong (" + g.total_line + ")"); }
+    g.ml_away = ma; g.ml_home = mb;
+    return g;
+  }
+  function cleanName(t) {
+    return String(t || "").replace(/\(\s*\d+\s*\)?/g, " ").replace(/^[^A-Za-z]+/, "").replace(/\s+/g, " ").trim();
+  }
+  function assemble(L, texts, cellList, now) {
+    var by = {};
+    cellList.forEach(function (c, i) { (by[c.si] = by[c.si] || {})[c.ri] = by[c.si][c.ri] || {}; by[c.si][c.ri][c.key] = texts[i].text; by[c.si][c.ri][c.key + "_score"] = texts[i].score; if (c.sign != null) by[c.si][c.ri][c.key + "_sign"] = c.sign; });
+    return L.sections.map(function (S, si) {
+      var label = (by[si] && by[si][-1] && by[si][-1].label) || "", rows = S.rows.map(function (r, ri) {
+        var o = (by[si] && by[si][ri]) || {}; o.name = cleanName(o.name); o.y = r.y0; return o;
+      });
+      var games = [];
+      for (var i = 0; i + 1 < rows.length; i += 2) { var g = game(rows[i], rows[i + 1], sportOf(label)); g.y = rows[i].y; games.push(g); }
+      var sec = { label: label, sport: sportOf(label), date: dateOf(label, now), book: S.band.book, games: games };
+      if (rows.length % 2) sec.warn = "odd number of team rows (" + rows.length + "): one row may be missing";
+      return sec;
+    });
+  }
+
+
+  // ------------------------------------------------------------------ matching VSiN names to a schedule
+  // VSiN writes "C Michigan Chippewas", "Ball ST Cardinals", "LA Monroe Warhawks"; ESPN has location, displayName,
+  // shortDisplayName, abbreviation. Teams: [{id, names: [strings], mascot}]; games: [{id, away: team, home: team}].
+  function nrm(t) {
+    return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/&/g, " and ").replace(/['.]/g, "")
+      .replace(/\s+/g, " ").trim();
+  }
+  var EXP = { c: "central", n: "northern", s: "southern", e: "eastern", w: "western", st: "state", so: "southern", no: "northern",
+              ark: "arkansas", fla: "florida", fl: "florida", la: "louisiana", ga: "georgia", tenn: "tennessee", miss: "mississippi",
+              mich: "michigan", ill: "illinois", ky: "kentucky", wash: "washington", ariz: "arizona", colo: "colorado", okla: "oklahoma",
+              conn: "connecticut", mass: "massachusetts", ind: "indiana", int: "international", intl: "international", univ: "university" };
+  function forms(t) {
+    var n = nrm(t), toks = n.split(/[^a-z0-9]+/).filter(Boolean);
+    var ex = toks.map(function (w) { return EXP[w] || w; }).join("");
+    return [toks.join(""), ex, ex.replace(/state/g, "st"), toks.join("").replace(/state/g, "st")];
+  }
+  function bigrams(s) { var o = {}; for (var i = 0; i < s.length - 1; i++) { var b = s.substr(i, 2); o[b] = (o[b] || 0) + 1; } return o; }
+  function dice(a, b) {
+    if (!a || !b) return 0; if (a === b) return 1;
+    var A = bigrams(a), B = bigrams(b), n = 0, na = 0, nb = 0, k;
+    for (k in A) { na += A[k]; if (B[k]) n += Math.min(A[k], B[k]); } for (k in B) nb += B[k];
+    return na + nb ? 2 * n / (na + nb) : 0;
+  }
+  function teamScore(vs, team) {
+    var V = forms(vs), best = 0;
+    (team.names || []).forEach(function (c) {
+      forms(c).forEach(function (cf) {
+        V.forEach(function (vf) {
+          best = Math.max(best, dice(vf, cf), dice(vf.slice(0, cf.length + 1), cf) * (cf.length >= 4 ? 0.97 : 0.8));
+          if (cf.length >= 4 && vf.indexOf(cf) === 0) best = Math.max(best, 0.97);
+        });
+      });
+    });
+    if (team.mascot) { var m = forms(team.mascot)[0]; if (m.length >= 4 && forms(vs)[0].indexOf(m) >= 0) best = Math.min(1.2, best + 0.25); }
+    return best;
+  }
+  // Best schedule game for each VSiN game: {game, flipped, score, sure}. sure = clearly better than the next best.
+  function matchGames(vgames, sched) {
+    return vgames.map(function (v) {
+      var scored = sched.map(function (g) {
+        var a = teamScore(v.away, g.away), h = teamScore(v.home, g.home), a2 = teamScore(v.away, g.home), h2 = teamScore(v.home, g.away);
+        return (a + h >= a2 + h2 - 0.05) ? { game: g, flipped: false, score: a + h, lo: Math.min(a, h) }
+                                         : { game: g, flipped: true, score: a2 + h2 - 0.05, lo: Math.min(a2, h2) };
+      }).sort(function (x, y) { return y.score - x.score; });
+      var b = scored[0], n2 = scored[1];
+      if (!b) return { game: null, score: 0, sure: false, options: [] };
+      b.sure = b.score >= 1.15 && b.lo >= 0.5 && (!n2 || b.score - n2.score >= 0.25);
+      b.options = scored.slice(0, 6).map(function (x) { return x.game; });
+      return b;
+    });
+  }
+  // ------------------------------------------------------------------ the whole thing
+  async function readBoard(img, reader, opts) {
+    opts = opts || {};
+    var L = layout(img);
+    // 1) the section labels, to skip sports we don't post (NHL, soccer...)
+    var labels = cells(img, L, "labels");
+    var lt = await reader.read(labels.map(function (c) { return c.img; }));
+    var only = {}; labels.forEach(function (c, i) { if (sportOf(lt[i].text)) only[c.si] = 1; });
+    // 2) every cell of those sections
+    var list = cells(img, L, only);
+    var texts = await reader.read(list.map(function (c) { return c.img; }), opts.onProgress);
+    var all = labels.concat(list), allT = lt.concat(texts);
+    var secs = assemble(L, allT, all, opts.now).filter(function (s, i) { return only[i]; });
+    return { book: L.book, sections: secs, raw: opts.keepRaw ? { list: all, texts: allT } : null };
+  }
+
+  return { layout: layout, findBands: findBands, cells: cells, Reader: Reader, readBoard: readBoard, assemble: assemble,
+           game: game, matchGames: matchGames, teamScore: teamScore, pct: pct, line: line, money: money, sportOf: sportOf, dateOf: dateOf, cleanName: cleanName };
+});
