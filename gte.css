@@ -1617,3 +1617,30 @@ body.on-home { overflow-anchor: none; }
 .sig-rows dt { color: var(--ink-3); font-weight: 700; }
 .sig-rows dd { margin: 0; color: var(--ink); }
 @media (max-width: 420px) { .sig-rows div { grid-template-columns: 1fr; gap: 0; } }
+
+/* Post splits (owner only, Dec 1 2026) */
+.ps-drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; min-height: 120px; margin: 12px 0 4px; border: 2px dashed var(--line); border-radius: 12px; cursor: pointer; color: var(--ink-2); text-align: center; padding: 16px; }
+.ps-drop b { color: var(--ink); font-size: 15px; }
+.ps-drop:hover, .ps-drop:focus-visible, .ps-drop.on { border-color: var(--accent); background: var(--accent-soft); outline: none; }
+.ps-h { display: flex; align-items: baseline; gap: 12px; margin-top: 18px; }
+.ps-h .linkish { font-size: 13px; }
+.ps-tbl td, .ps-tbl th { vertical-align: top; }
+.ps-tbl th small { font-weight: 400; color: var(--ink-3); }
+.ps-game { min-width: 250px; white-space: normal !important; }
+.ps-game small { display: block; color: var(--ink-3); font-size: 12px; margin-top: 3px; }
+.ps-game em { display: block; font-style: normal; color: var(--alert); font-size: 12.5px; margin-top: 3px; max-width: 46ch; }
+.ps-sel { max-width: 260px; font: inherit; font-size: 13.5px; padding: 3px 4px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.ps-in { width: 44px; font: inherit; font-family: var(--f-num); font-variant-numeric: tabular-nums; font-size: 13.5px; text-align: right; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--card); color: var(--ink); }
+.ps-in.w { width: 58px; }
+.ps-in + .ps-in { margin-left: 4px; }
+.ps-in:focus, .ps-sel:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ps-tbl tr.ps-flag td { background: var(--loss-soft); }
+.ps-tbl tr.ps-off td { opacity: .62; }
+.ps-tbl tr.ps-off td:first-child, .ps-tbl tr.ps-off td.ps-game { opacity: 1; }
+.ps-act { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 12px; }
+.ps-act .btn { width: auto; }
+.ps-act .btn[disabled] { opacity: .5; cursor: default; }
+.ps-res { margin: 0; font-size: 14px; }
+.ps-res.good { color: var(--win); }
+.ps-res.bad { color: var(--alert); }
+progress[data-psprog] { width: 160px; vertical-align: middle; accent-color: var(--accent); }
