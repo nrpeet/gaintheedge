@@ -1109,7 +1109,7 @@
       (rt.benched === "tie" ? '<div class="alert warn"><b>⇄ Too close to call: passing both sides</b><span>' + esc(pretty(rt.vs.pick)) + " is on the other side with a similar record</span></div>" : "") +
       (rt.beat ? '<div class="alert warn" style="opacity:.85"><b>⇄ Chosen over the other side</b><span>' + esc(pretty(rt.beat.pick)) + " is benched \u00b7 floor " + pct(rt.lo) + " vs " + pct(baseRated(rt.beat).lo) + "</span></div>" : "") +
       '<div class="chyron"><div class="lbl"><i>PICK</i><span class="pk"><b>' + esc(pickTxt) + "</b>" + goodTo(x, paper) + "</span></div>" + resultChip(x, gr, paper) + "</div>" +
-      (x.signal ? signalBlock(x) : sharpLine(x) + pinLine(x)) +
+      (x.signal ? signalBlock(x) : sharpLine(x) + pinLine(x)) + anglesLine(x) +
       (function () { var ps = pickSide(x), S = x.away && x.home ? splitsOf(x.away, x.home) : null; var c = ps && S ? splitChip(S, ps.mkt, ps.side) : ""; return c ? '<div class="spl-pick">' + c + '<small>' + esc(splitBooks(S).map(function (x) { return (BOOK[x[0]] || { n: x[0] }).n; }).join(" + ") + " splits" + (S.taken ? " \u00b7 " + S.taken : "")) + "</small></div>" : ""; })() + numberBox(x, paper, true) + plainHtml(x) + histLine(x) +
       '<div class="mc-foot"><span class="fl2">' + foot + '</span><span class="acts2">' + (x.market !== "Teaser" && x.away && x.home && !isNBA() ? '<button type="button" class="sharebtn" data-mu-a="' + esc(x.away) + '" data-mu-h="' + esc(x.home) + '" data-mu-k="' + esc(x.game || "") + '" data-mu-t="' + esc(x.kickoff || "") + '" data-mu-n="' + (x.neutral ? 1 : 0) + '">Matchup</button>' : "") + trackBtn(sportKey() + ":" + x.id) + '<button type="button" class="sharebtn" data-share="' + esc(x.id || "") + '" aria-label="Share this pick as an image">' + SHARE_ICO + "Share</button></span></div>" +
       (function () { var fb = freeBtn(x, rt); return fb ? '<div class="mc-adm"><span>Owner only</span>' + fb + "</div>" : ""; })() +
@@ -1997,7 +1997,7 @@
     document.getElementById("cnt").textContent = nGames;
     var up = d.updated ? new Date(d.updated) : null;
     sub.innerHTML = "<span>" + nGames + " games · each played out 10,000 times" + (tzn ? " \u00b7 members only" : "") + "</span>" +
-      (d.injury_report ? "<span>Injury report " + esc(d.injury_report.replace(/_/g, ":").replace(/^0/, "")) + " ET</span>" : "") +
+      (d.injury_report ? "<span>" + (d.injury_players === 0 ? "\u26a0\ufe0f Injury report unread (" : "Injury report ") + esc(d.injury_report.replace(/_/g, ":").replace(/^0/, "")) + " ET" + (d.injury_players === 0 ? ")" : "") + "</span>" : "") +
       '<span class="pulse' + (live ? "" : " idle") + '">' + (up ? "Updated " + esc(up.toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" })) : "") + "</span>";
     // Same three boxes as the other models: Today / Open / Season, real bets only (paper picks are tracked, not counted)
     var T = d.tracking || {}, SB = ((T.summary || {}).bets) || null;
@@ -3485,7 +3485,7 @@
         var g0 = slateGame(m.away, m.home) || { away: m.away, home: m.home, kickoff: m.kickoff }, sj0 = isFootball() && m.eid ? gxSum(m.eid) : null;
         var kk = (parseET(m.kickoff || g0.kickoff) || {}).utc, played = kk && kk < Date.now() - 4 * 3600000;   // Nov 17 2026 (NFL audit)
         return '<div class="gx-page">' + gvVerdict(m) + gxNav() +
-          gxTier("t-call", "The call") + ourNumberHtml(m.away, m.home) + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home)) +
+          gxTier("t-call", "The call") + ourNumberHtml(m.away, m.home) + (isCBB() ? anglesHtml(g0.report, m.away, m.home) : "") + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home)) +
           gxTier("t-why", "Why") +
           gxFold("edge", "Who has the edge", "How the two teams compare, and the matchups that matter", edgesHtml(m.away, m.home), true) +
           gxFold("lineups", isCBB() ? "Projected starting fives" : "Projected starters", played ? "Today\u2019s depth chart, not who started this game" : "From each team\u2019s last game, injuries applied", lu) +
@@ -3559,9 +3559,53 @@
       });
       return '<div class="ij-t"><h4>' + esc(ab) + luChip(lu) + "</h4>" + (O.length + Q.length ? "<ul>" + O.concat(Q).join("") + "</ul>" : '<p class="note">Nobody on the report.</p>') + "</div>";
     }
-    return '<div class="panel ij"><h3>Injury report <small>\u00b7 ' + esc(d.injury_report ? "NBA official, " + d.injury_report + " ET" : "the NBA\u2019s report isn\u2019t out yet") + "</small></h3>" +
+    return '<div class="panel ij"><h3>Injury report <small>\u00b7 ' + esc(d.injury_report ? (d.injury_players === 0 ? "the NBA\u2019s " + d.injury_report.replace(/_/g, ":") + " ET report couldn\u2019t be read" : "NBA official, " + d.injury_report.replace(/_/g, ":") + " ET") : "the NBA\u2019s report isn\u2019t out yet") + "</small></h3>" +
+      (d.injury_report && d.injury_players === 0 ? '<p class="mr-warn">\u26a0\ufe0f We downloaded the NBA\u2019s injury report but couldn\u2019t read any players from it. Players ruled out today may still be counted as playing; only those who missed their team\u2019s last 2+ games are out.</p>' : "") +
       '<div class="ij-g">' + team(g.away_abbr, g.away_out, g.away_players, g.away_lineup) + team(g.home_abbr, g.home_out, g.home_players, g.home_lineup) + "</div>" +
       '<p class="note">Out and Doubtful players are taken out of the lineup and our numbers. Questionable players are counted as playing, and their \u201cif he sits\u201d value shows how far our line would move. We re-check the report and the NBA\u2019s lineup feed every 10 minutes until tip, and re-run the numbers whenever anything changes.</p></div>';
+  }
+  // ---------- What everything is telling us (Dec 10 2026, owner's Phase 2): every angle on a game and the team it points to.
+  // Built by the notebooks (angles.py), so the page, the pick cards and the graded log always agree. Context, not a pick.
+  var AG_ORDER = ["number", "matchup", "out", "market", "spot", "form"];
+  var AG_LABEL = { number: "Our number", matchup: "Matchup", out: "Who’s out", market: "Market", spot: "Rest & travel", form: "Recent form" };
+  function agBadge(t) { return isNBA() ? badge(t, t, "sm") : badge(t, null, "sm"); }
+  function agName(t) { return isNBA() ? t : (shortName(t) || t); }
+  function agRecord() {
+    var d = state.data || {}, r = isNBA() ? ((d.tracking || {}).summary || {}).report : d.angles_record;
+    if (!r || !r.since) return "We grade every angle against the spread; the record shows here once games are in.";
+    var bits = AG_ORDER.filter(function (k) { return r[k] && r[k].w + r[k].l > 0; }).map(function (k) { return AG_LABEL[k].toLowerCase() + " " + r[k].w + "–" + r[k].l; });
+    var a2 = r.agree2 && r.agree2.w + r.agree2.l ? "; when 2+ agree and none disagree " + r.agree2.w + "–" + r.agree2.l : "";
+    return "Against the spread since " + esc(nbaDay ? nbaDay(r.since) : r.since) + ": " + (bits.length ? esc(bits.join(" · ")) : "no graded games yet") + esc(a2) + ".";
+  }
+  function anglesHtml(r, A, H) {
+    if (!r || !r.angles) return "";
+    var G = r.angles, pts = r.points || {}, rows = AG_ORDER.filter(function (k) { return k in G; }).map(function (k) {
+      var a = G[k];
+      if (!a) return '<div class="ag-row na"><span class="ag-k">' + AG_LABEL[k] + '</span><span class="ag-lean even">n/a</span><span class="ag-t">' +
+        (k === "out" ? "No injury feed for college basketball: check team news before betting." : "Not available.") + "</span></div>";
+      var lean = a.lean ? '<span class="ag-lean' + (isNBA() ? " txt" : "") + '">' + (isNBA() ? "" : agBadge(a.lean) + " ") + esc(agName(a.lean)) + "</span>" : '<span class="ag-lean even">Even</span>';
+      var extra = "";
+      if (k === "out" && ((a.away || []).length || (a.home || []).length)) {
+        var li = function (t, L) { return (L || []).map(function (p) { var why = String(p.why || "").replace(/^(Out|Doubtful): /, "");
+          return "<li><b>" + esc(p.name) + "</b> <small>" + esc(t) + (p.val > 0 ? " · " + p.val.toFixed(1) + " pts" : "") + (why ? " · " + esc(why) : "") + "</small></li>"; }).join(""); };
+        extra = '<ul class="ag-list">' + li(agName(A), a.away) + li(agName(H), a.home) + "</ul>";
+      }
+      return '<div class="ag-row' + (a.lean ? "" : " flat") + '"><span class="ag-k">' + AG_LABEL[k] + "</span>" + lean + '<span class="ag-t">' + esc(a.text || "") + extra + "</span></div>";
+    }).join("");
+    var pa = (pts[A] || []).length, ph = (pts[H] || []).length;
+    var head = pa === ph ? (pa ? "The angles split evenly" : "Nothing stands out") : "Points to " + esc(agName(pa > ph ? A : H)) + " on " + Math.max(pa, ph) + " of " + (r.n || AG_ORDER.length);
+    var ag = pa > ph ? (pts[A] || []) : (pts[H] || []), bad = pa > ph ? (pts[H] || []) : (pts[A] || []);
+    var sub = pa === ph ? "" : '<p class="ag-sub">' + esc(ag.map(function (k) { return AG_LABEL[k]; }).join(", ")) + (bad.length ? "; " + esc(agName(pa > ph ? H : A)) + ": " + esc(bad.map(function (k) { return AG_LABEL[k]; }).join(", ")) : "") + "</p>";
+    return '<div class="panel ag"><h3>What everything is telling us <small>· each angle and the team it points to</small></h3>' +
+      '<p class="ag-head">' + head + "</p>" + sub + '<div class="ag-rows">' + rows + "</div>" +
+      '<p class="note">Context, not a pick: the line already prices most of this, so none of it changes our bets. ' + agRecord() + "</p></div>";
+  }
+  function anglesLine(x) {                // on each pick card: how the game's angles line up with this bet
+    var a = x && x.angles; if (!a || (!(a["with"] || []).length && !(a.against || []).length)) return "";
+    var con = (a.against || []).map(function (k) { return AG_LABEL[k] || k; }), pro = (a["with"] || []).filter(function (k) { return k !== "number"; }).map(function (k) { return AG_LABEL[k] || k; });
+    var chip = con.length >= 2 ? ["against", "⚠️ Angles against"] : con.length ? ["", "Angles mixed"] : ["sharp", "Angles with us"];
+    var txt = (pro.length ? "With us: " + pro.join(", ") : "") + (pro.length && con.length ? " · " : "") + (con.length ? "Against: " + con.join(", ") : "");
+    return '<div class="spl-pick ag-pick"><span class="spl-chip ' + chip[0] + '">' + chip[1] + "</span><small>" + esc(txt || "Nothing else points either way") + "</small></div>";
   }
   function gpTab(g) {
     var A = g.away_abbr, H = g.home_abbr, t = state.gtab || "edge", ids = idsReady(A, H, { away: A, home: H, eid: g.id }) === true;
@@ -3575,17 +3619,142 @@
     }
     if (t === "history") return (ids ? formHtml(A, H) : "") + (ids ? h2hHtml(A, H, muGet("h2h|nba|" + A + "|" + H, function () { return h2hLoad(A, H); })) : h2hHtml(A, H, null));
     var ep = edgesHtml(A, H, "edge");
-    return (/ep-/.test(ep) ? "" : '<div class="panel"><h3>The simulator\u2019s line, piece by piece</h3>' + whyBlock(g) + "</div>") + ep +
+    return anglesHtml(g.report, A, H) + (/ep-/.test(ep) ? "" : '<div class="panel"><h3>The simulator\u2019s line, piece by piece</h3>' + whyBlock(g) + "</div>") + ep +
       '<div class="panel"><h3>10,000 simulated finishes</h3>' + simChart(g) + gapHint(g) + "</div>";
   }
+  // Dec 10 2026 (owner): the NBA game page now reads like the college basketball one: the matchup in big type, the verdict,
+  // then The call / Why / Background, full width, with the deeper sections folded into rows (the old tabs and side rail are gone)
+  function nbaGv(g) {
+    var A = g.away_abbr, H = g.home_abbr, real = function (x) { return x && x.pick && !x.paper && x.stake !== 0 ? x : null; };
+    var bets = [real(g.angle), real(g.vk), real(g.mk), real(g.combo)].filter(Boolean), tone = bets.length ? "bet" : "pass", head, why = [];
+    head = bets.length ? "Our bet" + (bets.length > 1 ? "s" : "") + ": " + bets.map(function (x) { return esc(x.pick); }).join(" · ") : "No bet on this game";
+    if (bets.length) why.push(bets.map(function (x) { return (x.stars ? starsHtml(x.stars) + " " : "") + (x.stake || 0) + "u · " + esc(x.name || ""); }).join("<br>"));
+    var sg = g.spread_gap;
+    if (g.our_spread != null && g.mkt_spread != null) {
+      if (sg == null || Math.abs(sg) < 1) why.push(bets.length ? "Our line is right in line with Vegas." : "We’re in line with Vegas, so there’s nothing to bet.");
+      else why.push("Our line likes " + esc(sg > 0 ? A : H) + " by " + Math.abs(sg).toFixed(1) + " more than Vegas" + (bets.length ? "." : ", but none of our tested setups fired, so we pass."));
+    }
+    var outs = []; [[A, g.away_out], [H, g.home_out]].forEach(function (x) { (x[1] || []).slice(0, 3).forEach(function (p) { var nm = typeof p === "string" ? p : p && (p.name || p.player); if (nm) outs.push(nbaShort(nm) + " (" + x[0] + ")"); }); });
+    if (outs.length) why.push("Out tonight: " + esc(outs.join(", ")) + ".");
+    var qs = []; [[A, g.away_players], [H, g.home_players]].forEach(function (x) { (x[1] || []).forEach(function (p) { if (p.q) qs.push(nbaShort(p.name) + " (" + x[0] + (p.val != null && Math.abs(p.val) >= 0.5 ? ", " + Math.abs(p.val).toFixed(1) + " pts" : "") + ")"); }); });
+    if (qs.length) why.push("Questionable: " + esc(qs.join(", ")) + ".");
+    var s = nbaScore(g), when = "";
+    if (s && (s.status === "live" || s.status === "final")) when = esc(nbaStatus(g)) + " · " + esc(A) + " " + s.away + ", " + esc(H) + " " + s.home;
+    else { var k = Date.parse(g.tip), mins = k ? Math.round((k - Date.now()) / 60000) : null; when = mins != null && mins > 0 && mins < 12 * 60 ? "Tip in " + (mins >= 60 ? Math.floor(mins / 60) + "h " : "") + (mins % 60) + "m" : esc(nbaStatus(g)); }
+    var line = g.mkt_spread == null ? "" : "Vegas " + esc(favTxt(g, g.mkt_spread));
+    return '<section class="gx-verdict" data-tone="' + tone + '" aria-label="Verdict"><div class="gv-main"><b>' + head + "</b><span>" + why.join(" ") + '</span></div><div class="gv-side">' +
+      (when ? "<span>" + when + "</span>" : "") + (line ? "<span>" + line + "</span>" : "") + "</div></section>";
+  }
+  function nbaOurNumber(g) {
+    var A = g.away_abbr, H = g.home_abbr, pH = g.our_home_win;
+    function cell(l, v, sub) { return '<div class="on-c"><i>' + l + "</i><b>" + v + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; }
+    var bets = angleBar(g) + vkBar(g) + mkBar(g) + comboBar(g) + ivBar(g);
+    return '<div class="panel mu-our"><h3>Our number</h3><div class="on-g">' +
+      cell("Our line", esc(favTxt(g, g.our_spread)), "Vegas " + esc(favTxt(g, g.mkt_spread)) + (g.sim_spread != null && g.sim_spread !== g.our_spread ? " · simulator " + esc(favTxt(g, g.sim_spread)) : "")) +
+      cell("Our total", g.our_total == null ? "—" : g.our_total.toFixed(1), "Vegas " + (g.mkt_total == null ? "—" : g.mkt_total.toFixed(1))) +
+      cell("Win chance", pH == null ? "—" : esc(pH >= .5 ? H : A) + " " + Math.round(100 * Math.max(pH, 1 - pH)) + "%", pH == null ? "" : "fair moneyline " + esc(pH >= .5 ? H : A) + " " + fairML(Math.max(pH, 1 - pH))) + "</div>" +
+      (bets ? '<div class="nb-bets">' + bets + "</div>" : '<p class="note">No pick on this game.</p>') + resultLine(g) + "</div>";
+  }
+  function nbaSumSim(g) { var d = g.dist, pH = g.our_home_win; return (pH != null ? esc(pH >= .5 ? g.home_abbr : g.away_abbr) + " wins " + Math.round(100 * Math.max(pH, 1 - pH)) + "% of sims" : "10,000 simulated games") + (d && d.close != null ? " · " + Math.round(d.close * 100) + "% decided by 5 or less" : ""); }
+  function nbaSumOut(g) { var n = []; [[g.away_abbr, g.away_out, g.away_players], [g.home_abbr, g.home_out, g.home_players]].forEach(function (x) { var o = (x[1] || []).length, q = (x[2] || []).filter(function (p) { return p.q; }).length; if (o || q) n.push(x[0] + " " + (o ? o + " out" : "") + (o && q ? ", " : "") + (q ? q + " questionable" : "")); }); return n.length ? esc(n.join(" · ")) : "Nobody on the injury report"; }
+  function nbaSumMove(g) { var mk = mktSeries(g, "s"); if (mk.length < 2) return "Our lines next to the market"; var d = mk[mk.length - 1].v - mk[0].v; return Math.abs(d) < 0.5 ? "The spread hasn’t really moved today" : "The spread moved " + Math.abs(d).toFixed(1) + " today"; }
+  // Dec 10 2026 (owner): "whose been playing better basketball recently coming into this matchup", in one place at the top of Why.
+  // Built from what the morning run already publishes (each team's last 3 / last 10 / season, against the spread, our rating by day). Display only.
+  function nbaTeamsBy() { var T = {}; ((state.data || {}).teams || []).forEach(function (t) { T[t.abbr] = t; }); return T; }
+  function nbaFormPanel(g) {
+    var D = state.data || {}, T = nbaTeamsBy(), A = g.away_abbr, H = g.home_abbr, ta = T[A], th = T[H];
+    if (!ta || !th) return "";
+    var fa = ta.form || {}, fh = th.form || {};
+    function m(f, k) { var x = f[k]; return x && x.n ? x : null; }
+    function hist(ab) {
+      var L = (D.team_hist || {})[ab] || []; if (!L.length) return null;
+      var now = L[L.length - 1], t0 = Date.parse(now[0]) - 14 * 864e5, then = L[0];
+      L.forEach(function (x) { if (Date.parse(x[0]) <= t0) then = x; });
+      return { now: now[1], rk: now[2], then: then[1], rk0: then[2], L: L };
+    }
+    var ha = hist(A), hh = hist(H);
+    function rec(x) { return x ? x.w + "–" + x.l : "—"; }
+    function mg(x) { return x && x.margin != null ? signed(x.margin, 1) + " a game" : ""; }
+    function bm(x, y, gap) { if (x == null || y == null) return null; return x - y >= gap ? A : y - x >= gap ? H : null; }
+    function row(lbl, va, vh, better, tip) {
+      return '<tr><th scope="row">' + lbl + (tip ? "<small>" + tip + "</small>" : "") + "</th><td" + (better === A ? ' class="pf-up"' : "") + ">" + va + "</td><td" + (better === H ? ' class="pf-up"' : "") + ">" + vh + "</td></tr>";
+    }
+    var a10 = m(fa, "l10"), h10 = m(fh, "l10"), a3 = m(fa, "l3"), h3 = m(fh, "l3"), aS = m(fa, "season"), hS = m(fh, "season");
+    var d10 = a10 && h10 ? h10.margin - a10.margin : null, lead, why = [];
+    // the same rule as the "Recent form" angle: last-10 average margin, 4+ points a game apart
+    if (d10 == null) lead = "Not enough games yet";
+    else if (Math.abs(d10) >= 4) lead = esc(d10 > 0 ? H : A) + " has been playing better";
+    else lead = "About even coming in";
+    if (a10 && h10) why.push("Last 10 games: " + esc(A) + " " + rec(a10) + ", " + signed(a10.margin, 1) + " a game; " + esc(H) + " " + rec(h10) + ", " + signed(h10.margin, 1) + " a game.");
+    if (a10 && h10 && a10.vs_line != null && h10.vs_line != null && Math.abs(h10.vs_line - a10.vs_line) >= 4) {
+      var bx = h10.vs_line > a10.vs_line ? H : A, bv = bx === H ? h10.vs_line : a10.vs_line;
+      why.push(esc(bx) + " has been beating expectations: " + signed(bv, 1) + " a game against Vegas’ spread over the last 10.");
+    }
+    if (a3 && h3) {
+      var d3 = h3.margin - a3.margin;
+      if (Math.abs(d3) >= 4 && (d10 == null || Math.abs(d10) < 4 || (d3 > 0) !== (d10 > 0))) why.push(esc(d3 > 0 ? H : A) + " has been better over the last 3, but 3 games is a small sample.");
+    }
+    if (ha && hh) [[A, ha.now - ha.then], [H, hh.now - hh.then]].forEach(function (x) { if (Math.abs(x[1]) >= 2) why.push("Our rating of " + esc(x[0]) + " is " + (x[1] > 0 ? "up " : "down ") + Math.abs(x[1]).toFixed(1) + " in two weeks."); });
+    function ats(x) { return x && x.ncov ? x.cov + "–" + (x.ncov - x.cov) + "<small>" + (x.vs_line != null ? signed(x.vs_line, 1) + " vs the line" : "") + "</small>" : "—"; }
+    var trs =
+      row("Last 10 games", rec(a10) + "<small>" + mg(a10) + "</small>", rec(h10) + "<small>" + mg(h10) + "</small>", bm(a10 && a10.margin, h10 && h10.margin, 2)) +
+      row("Last 3 games", rec(a3) + "<small>" + mg(a3) + "</small>", rec(h3) + "<small>" + mg(h3) + "</small>", bm(a3 && a3.margin, h3 && h3.margin, 4)) +
+      row("Season", rec(aS) + "<small>" + mg(aS) + "</small>", rec(hS) + "<small>" + mg(hS) + "</small>", bm(aS && aS.margin, hS && hS.margin, 2)) +
+      row("Players getting minutes, last 10", ta.recent == null ? "—" : signed(ta.recent, 1), th.recent == null ? "—" : signed(th.recent, 1), bm(ta.recent, th.recent, 2), "how good the players actually on the floor have been, from our player ratings") +
+      (ha && hh ? row("Our rating, 2 weeks ago → now", signed(ha.then, 1) + " → " + signed(ha.now, 1) + "<small>#" + ha.rk0 + " → #" + ha.rk + "</small>", signed(hh.then, 1) + " → " + signed(hh.now, 1) + "<small>#" + hh.rk0 + " → #" + hh.rk + "</small>", bm(ha.now - ha.then, hh.now - hh.then, 1.5), "which way each team is heading") : "") +
+      row("Against the spread, last 10", ats(a10), ats(h10), bm(a10 && a10.vs_line, h10 && h10.vs_line, 2), "covers, and points a game better or worse than Vegas expected");
+    var chart = "";
+    if (ha && hh && ha.L.length > 2 && hh.L.length > 2) {
+      var end = Date.parse(ha.L[ha.L.length - 1][0]), cut = end - 30 * 864e5;
+      var LA = ha.L.filter(function (x) { return Date.parse(x[0]) >= cut; }), LH = hh.L.filter(function (x) { return Date.parse(x[0]) >= cut; });
+      var all = LA.concat(LH).map(function (x) { return x[1]; }), lo = Math.floor(Math.min.apply(null, all) - 1), hi = Math.ceil(Math.max.apply(null, all) + 1);
+      var W = 640, Hh = 160, l = 34, r = 52, tp = 10, bt = 24, t0 = Math.min(Date.parse(LA[0][0]), Date.parse(LH[0][0]));
+      var X = function (d) { return l + (W - l - r) * (end > t0 ? (Date.parse(d) - t0) / (end - t0) : 1); }, Y = function (v) { return tp + (Hh - tp - bt) * (hi - v) / (hi - lo || 1); };
+      var line = function (L, cls, ab) { var last = L[L.length - 1]; return '<path class="' + cls + '" d="' + L.map(function (x, i) { return (i ? "L" : "M") + X(x[0]).toFixed(1) + " " + Y(x[1]).toFixed(1); }).join("") + '"/><text class="' + cls + '-t" x="' + (X(last[0]) + 6).toFixed(1) + '" y="' + (Y(last[1]) + 4).toFixed(1) + '">' + esc(ab) + "</text>"; };
+      var z = lo < 0 && hi > 0 ? '<line class="pf-zero" x1="' + l + '" x2="' + (W - r) + '" y1="' + Y(0).toFixed(1) + '" y2="' + Y(0).toFixed(1) + '"/>' : "";
+      chart = '<div class="eg-sub">Our rating of each team, last 30 days</div><svg class="pf-chart" viewBox="0 0 ' + W + " " + Hh + '" role="img" aria-label="Our rating of ' + esc(A) + " and " + esc(H) + ' over the last 30 days">' + z +
+        '<text x="' + (l - 6) + '" y="' + (Y(hi) + 4).toFixed(1) + '" text-anchor="end">' + signed(hi, 0) + '</text><text x="' + (l - 6) + '" y="' + (Y(lo) + 4).toFixed(1) + '" text-anchor="end">' + signed(lo, 0) + "</text>" +
+        '<text x="' + l + '" y="' + (Hh - 6) + '">' + esc(nbaDay(new Date(t0).toISOString().slice(0, 10))) + '</text><text x="' + (W - r) + '" y="' + (Hh - 6) + '" text-anchor="end">' + esc(nbaDay(ha.L[ha.L.length - 1][0])) + "</text>" +
+        line(LA, "pf-a", A) + line(LH, "pf-h", H) + "</svg>";
+    }
+    return '<div class="panel pf"><div class="pf-lead"><b>' + lead + "</b><span>" + why.join(" ") + "</span></div>" +
+      '<div class="scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table class="pf-tbl"><thead><tr><th></th><th>' + esc(A) + "</th><th>" + esc(H) + "</th></tr></thead><tbody>" + trs + "</tbody></table></div>" + chart +
+      '<p class="note">Green marks the team that’s clearly better on that line. Vegas sees all of this too, so recent form is already in the line: on this season’s picks it didn’t pick winners by itself. Use it to understand the game, not as the reason to bet.</p></div>';
+  }
+  function nbaSumForm(g) {
+    var T = nbaTeamsBy(), a = T[g.away_abbr], h = T[g.home_abbr], fa = a && a.form && a.form.l10, fh = h && h.form && h.form.l10;
+    if (!fa || !fh) return "Last 10 games, last 3, and which way each team is heading";
+    return esc(g.away_abbr) + " " + fa.w + "–" + fa.l + " (" + signed(fa.margin, 1) + ") · " + esc(g.home_abbr) + " " + fh.w + "–" + fh.l + " (" + signed(fh.margin, 1) + ") over the last 10";
+  }
   function renderNbaGame(el, g) {
-    if (lastGame !== g.id) state.gtab = "edge";
-    document.body.classList.add("on-game");
-    el.innerHTML = '<a class="back" href="#nba">‹ All games</a>' + gpSum(g) +
-      '<div class="gp3"><div class="gp-v">' + nbaVerdict(g) + "</div>" + gpRail(g) + '<div class="gp-main">' + gpTabs() + '<div class="gp-tab">' + gpTab(g) + "</div></div></div>";
+    if (lastGame !== g.id) state.gxOpen = null;
+    var A = g.away_abbr, H = g.home_abbr, ids = idsReady(A, H, { away: A, home: H, eid: g.id }) === true;
+    var mk = mktSeries(g, "s"), moved = mk.length > 1 && Math.max.apply(null, mk.map(function (p) { return p.v; })) - Math.min.apply(null, mk.map(function (p) { return p.v; })) >= 0.5;
+    var ep = edgesHtml(A, H, "edge"), mu = edgesHtml(A, H, "mu"), wantH2h = !!(state.gxOpen && state.gxOpen.h2h);
+    var team = function (ab, full) { return badge(ab, ab, "", tc(ab, ab)) + "<b>" + esc(full || ab) + "</b>"; };
+    el.innerHTML = '<a class="back mu-back" href="#nba">‹ All games</a>' +
+      '<div class="gp-head mu-head"><h1 class="mu-vs">' + team(A, g.away) + '<span class="at">@</span>' + team(H, g.home) + '</h1><div class="mkt">' + esc(nbaStatus(g)) + "</div></div>" +
+      '<div class="gx-page">' + nbaGv(g) + gxNav() +
+        gxTier("t-call", "The call") + nbaOurNumber(g) + anglesHtml(g.report, A, H) +
+        (splitsPanel(A, H, A, H) || '<div class="panel"><h3>Betting splits &amp; handle</h3><p class="note">No splits posted for this game yet. They post around 3 PM PT.</p></div>') +
+        gxTier("t-why", "Why") +
+        gxFold("pform", "Who’s playing better", nbaSumForm(g), nbaFormPanel(g) + (ids ? formHtml(A, H) : ""), true) +
+        gxFold("edge", "Who has the edge", "How the two teams compare, and the numbers behind our line", ep, true) +
+        gxFold("sim", "Our simulator", nbaSumSim(g), '<div class="panel"><h3>The simulator’s line, piece by piece</h3>' + whyBlock(g) + "</div>" + '<div class="panel"><h3>10,000 simulated finishes</h3>' + simChart(g) + gapHint(g) + "</div>") +
+        gxFold("mu", "Matchups", "One team’s strength vs the other’s weakness", mu) +
+        gxFold("lineups", "Injuries & lineups", nbaSumOut(g), injuryBox(g) + nbaCourtPanel(g) + '<div class="panel"><h3>Who plays</h3><p class="note">' + VALUE_NOTE + '</p><div class="rot two-col">' + rotList(g.away_players, g.away_out, A, g.away_lineup) + rotList(g.home_players, g.home_out, H, g.home_lineup) + "</div></div>") +
+        gxTier("t-bg", "Background") +
+        gxFold("market", "Lines & movement", nbaSumMove(g), '<div class="panel"><h3>Lines</h3>' + linesTable(g) + moreLines(g) + "</div>" +
+          '<div class="panel"><h3>Line movement today</h3>' + (moved || state.mvk === "tot" ? moveChart(g) : '<p class="note">The spread hasn’t really moved today (' + esc(favTxt(g, g.mkt_spread)) + "). " + '<button type="button" class="linkish" data-mvk="tot">See the total</button></p>') +
+          ((g.changes || []).length ? '<div class="eg-sub">What changed</div>' + changeChip(g, true) : "") + "</div>") +
+        (nbaPreview(g) ? gxFold("preview", "Game preview", "The story lines going in", '<div class="panel">' + nbaPreview(g) + "</div>") : "") +
+        gxFold("h2h", "Head to head", "Past meetings", ids && wantH2h ? h2hHtml(A, H, muGet("h2h|nba|" + A + "|" + H, function () { return h2hLoad(A, H); })) : '<div class="panel"><p class="note">Loading…</p></div>') +
+      "</div>";
     bindCommon(el);
     el.querySelectorAll("[data-mvk]").forEach(function (b) { b.addEventListener("click", function () { state.mvk = b.getAttribute("data-mvk"); render(); }); });
-    el.querySelectorAll("[data-gtab]").forEach(function (b) { b.addEventListener("click", function () { state.gtab = b.getAttribute("data-gtab"); render(); var tb = el.querySelector(".gp-tabs"); if (tb && tb.getBoundingClientRect().top < 0) tb.scrollIntoView({ block: "start" }); }); });
+    el.querySelectorAll("[data-jump]").forEach(function (b) { b.addEventListener("click", function () { var t = document.getElementById(b.getAttribute("data-jump")); if (t) t.scrollIntoView({ behavior: "smooth", block: "start" }); }); });
+    gxHowTo(el);
+    el.querySelectorAll("details.gx-fold").forEach(function (d) { d.addEventListener("toggle", function () { var k = d.getAttribute("data-fold"), was = !!(state.gxOpen && state.gxOpen[k]); state.gxOpen = state.gxOpen || {}; state.gxOpen[k] = d.open; if (k === "h2h" && d.open && !was) render(); }); });
     var bar = document.querySelector(".bar"); if (bar) document.documentElement.style.setProperty("--barH", bar.offsetHeight + "px");
     if (lastGame !== g.id) { lastGame = g.id; window.scrollTo(0, 0); }
   }
@@ -5283,7 +5452,7 @@
   // ocr/ on this site), matches each game to ESPN's schedule, shows every number for checking, and publishes through the
   // owner-only post_splits() in Supabase (supabase_splits.sql), which rebuilds the members-only data/splits.json the
   // Splits tab and game pages already read. Then it reads that file back so the owner sees exactly what's live.
-  var PS = { files: [], ver: 0, rd: null, rdP: null, live: null, liveErr: "", liveBusy: false, slate: {} };
+  var PS = { msg: "", files: [], ver: 0, rd: null, rdP: null, live: null, liveErr: "", liveBusy: false, slate: {} };
   var ORT_CDN = "https://cdn.jsdelivr.net/npm/onnxruntime-web@1.20.1/dist/";
   var PS_SPORT = { nba: "NBA", cbb: "College basketball", cfb: "College football", nfl: "NFL" };
   var PS_BOOK = { DK: "DraftKings", CIRCA: "Circa" };
@@ -5378,11 +5547,36 @@
   function psAdd(files) {
     Array.prototype.forEach.call(files, function (f) {
       if (!/^image\//.test(f.type)) return;
-      var it = { name: f.name, file: f, status: "queued", done: 0, total: 0, err: "", sections: [], taken: psET(Math.min(Date.now(), f.lastModified || Date.now())) };
+      var it = { name: f.name || "Pasted screenshot", file: f, status: "queued", done: 0, total: 0, err: "", sections: [], taken: psET(Math.min(Date.now(), f.lastModified || Date.now())) };
       PS.files.push(it);
     });
     psBump(); psNext();
   }
+  // Pasting: the "Paste screenshot" button reads the clipboard (the browser asks permission the first time), and Ctrl+V / Cmd+V
+  // anywhere on this page works too. A pasted screenshot's time is the moment it's pasted.
+  function psFromBlobs(blobs) {
+    var n = 0, t = Date.now();
+    var files = blobs.map(function (b) { n++; return new File([b], "Pasted screenshot " + n + "." + ((b.type.split("/")[1] || "png").replace("jpeg", "jpg")), { type: b.type, lastModified: t }); });
+    if (files.length) { PS.msg = ""; psAdd(files); }
+    return files.length;
+  }
+  function psPasteButton() {
+    var kb = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "\u2318V" : "Ctrl+V";
+    if (!navigator.clipboard || !navigator.clipboard.read) { PS.msg = "This browser can\u2019t read the clipboard from a button. Press " + kb + " on this page to paste instead."; psBump(); return; }
+    navigator.clipboard.read().then(function (items) {
+      var want = [];
+      items.forEach(function (it) { var ty = (it.types || []).filter(function (x) { return /^image\//.test(x); })[0]; if (ty) want.push(it.getType(ty)); });
+      return Promise.all(want);
+    }).then(function (blobs) {
+      if (!psFromBlobs(blobs)) { PS.msg = "There\u2019s no picture on the clipboard. Copy the screenshot first (on a phone: open it and tap Copy), then paste."; psBump(); }
+    }, function () { PS.msg = "The browser didn\u2019t allow reading the clipboard. Press " + kb + " on this page to paste instead."; psBump(); });
+  }
+  document.addEventListener("paste", function (e) {
+    if (state.view !== "postsplits" || !AUTH.admin) return;
+    var items = (e.clipboardData && e.clipboardData.items) || [], blobs = [];
+    for (var i = 0; i < items.length; i++) if (items[i].kind === "file" && /^image\//.test(items[i].type)) { var f = items[i].getAsFile(); if (f) blobs.push(f); }
+    if (blobs.length) { e.preventDefault(); psFromBlobs(blobs); }
+  });
   function psNext() {
     if (PS.files.some(function (x) { return x.status === "reading" || x.status === "loading"; })) return;
     var it = PS.files.filter(function (x) { return x.status === "queued"; })[0]; if (!it) return;
@@ -5527,7 +5721,9 @@
     }).join("");
     el.innerHTML = '<div class="ps-root"><div class="cards"><div class="panel"><h3>Post betting splits</h3>' +
       '<p class="note">Add full-page screenshots of VSiN’s Betting Splits (DraftKings or Circa). They’re read here in your browser, matched to ESPN’s schedule, and shown below for checking. Nothing goes on the site until you press Publish.</p>' +
-      '<label class="ps-drop" tabindex="0"><input type="file" accept="image/*" multiple hidden id="psFile"><b>Choose screenshots</b><span>or drop them here</span></label>' +
+      '<div class="ps-add"><button type="button" class="btn" id="psPaste">Paste screenshot</button>' +
+      '<label class="ps-drop" tabindex="0"><input type="file" accept="image/*" multiple hidden id="psFile"><b>Choose screenshots</b><span>or drop them here \u00b7 or press ' + (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "\u2318V" : "Ctrl+V") + " anywhere on this page to paste</span></label></div>" +
+      (PS.msg ? '<p class="note ps-msg">' + esc(PS.msg) + "</p>" : "") +
       '<h3 class="ps-h">Live on the site now <button type="button" class="linkish" id="psRe">Check again</button></h3>' + psLiveHtml() + "</div></div>" +
       '<div class="cards">' + files + "</div></div>";
     el.__psVer = PS.ver;
@@ -5543,6 +5739,7 @@
       drop.addEventListener("drop", function (e) { e.preventDefault(); drop.classList.remove("on"); psAdd(e.dataTransfer.files); });
     }
     var re = el.querySelector("#psRe"); if (re) re.addEventListener("click", function () { psLive(); });
+    var pb = el.querySelector("#psPaste"); if (pb) pb.addEventListener("click", psPasteButton);
     el.querySelectorAll("[data-ps]").forEach(function (x) {
       x.addEventListener("change", function () {
         var p = x.getAttribute("data-ps").split(","), s = PS.files[+p[0]].sections[+p[1]], r = s.rows[+p[2]], k = p[3];
