@@ -1644,3 +1644,67 @@ body.on-home { overflow-anchor: none; }
 .ps-res.good { color: var(--win); }
 .ps-res.bad { color: var(--alert); }
 progress[data-psprog] { width: 160px; vertical-align: middle; accent-color: var(--accent); }
+
+.ps-add { display: flex; flex-direction: column; gap: 10px; margin: 12px 0 4px; }
+.ps-add > .btn { align-self: flex-start; width: auto; }
+.ps-add .ps-drop { margin: 0; }
+.ps-msg { color: var(--alert); }
+
+/* Dec 8 2026: warning when the NBA injury report could not be read */
+.mr-warn { background: var(--live-soft); color: var(--ink); border-radius: 8px; padding: 8px 10px; font-size: 13px; margin: 4px 0 8px; }
+
+/* What everything is telling us (Dec 10 2026) */
+.ag .ag-head { font-family: var(--f-display); font-size: 22px; font-weight: 700; margin: 2px 0 4px; }
+.ag .ag-sub { color: var(--ink-2); font-size: 13.5px; margin: 0 0 10px; }
+.ag .ag-rows { display: flex; flex-direction: column; border-top: 1px solid var(--line); }
+.ag .ag-row { display: grid; grid-template-columns: 120px 220px minmax(0, 1fr); gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ag .ag-row.flat .ag-t, .ag .ag-row.na .ag-t { color: var(--ink-2); }
+.ag .ag-k { font-weight: 700; }
+.ag .ag-lean { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px; padding: 2px 10px 2px 4px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); justify-self: start; max-width: 100%; line-height: 1.25; }
+.ag .ag-lean.even { background: var(--card-2); color: var(--ink-2); padding: 2px 10px; }
+.ag .ag-list { margin: 6px 0 0; padding-left: 18px; display: flex; flex-direction: column; gap: 2px; }
+.ag .ag-list small { color: var(--ink-2); }
+@media (max-width: 640px) { .ag .ag-row { grid-template-columns: 1fr auto; } .ag .ag-row .ag-t { grid-column: 1 / -1; } }
+.ag .ag-lean.txt { padding: 2px 10px; }
+.ag-pick { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin: 10px 16px 2px; }
+.ag-pick small { color: var(--ink-2); }
+/* Dec 10 2026: NBA game page in the college basketball layout. The bets on this game sit under Our number */
+.mu-our .nb-bets { display: grid; gap: 8px; margin-top: 12px; }
+.mu-our .nb-bets .pickbar { margin: 0; }
+.mu-our .nb-bets .pickbar > div { display: block; }
+.mu-our .nb-bets .pickbar i, .mu-our .nb-bets .pickbar small { display: block; margin-top: 2px; }
+.mu-our .cl-res { margin-top: 10px; }
+/* Dec 10 2026: NBA "Who's playing better" panel */
+.pf-lead { display: grid; gap: 4px; margin-bottom: 12px; }
+.pf-lead b { font-family: var(--f-display); font-size: 22px; font-weight: 800; letter-spacing: .01em; text-transform: uppercase; color: var(--ink); }
+.pf-lead span { color: var(--ink-2); font-size: 14px; line-height: 1.5; max-width: 72ch; }
+.pf-tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
+.pf-tbl thead th { text-align: left; font-size: 12px; font-weight: 800; letter-spacing: .06em; color: var(--ink-2); padding: 6px 10px; border-bottom: 1px solid var(--line); }
+.pf-tbl tbody th { text-align: left; font-weight: 600; color: var(--ink); padding: 9px 10px 9px 0; width: 38%; }
+.pf-tbl tbody th small { display: block; font-weight: 500; font-size: 12px; color: var(--ink-2); margin-top: 1px; }
+.pf-tbl td { padding: 9px 10px; font-variant-numeric: tabular-nums; font-weight: 700; color: var(--ink); vertical-align: top; }
+.pf-tbl td small { display: block; font-weight: 500; font-size: 12px; color: var(--ink-2); }
+.pf-tbl tbody tr + tr > * { border-top: 1px solid var(--line); }
+.pf-tbl td.pf-up { color: #2fbf71; }
+.pf-tbl td.pf-up small { color: #2fbf71; opacity: .8; }
+.pf-chart { width: 100%; height: auto; display: block; margin: 4px 0 8px; }
+.pf-chart text { font-size: 11px; fill: var(--ink-2); }
+.pf-chart .pf-zero { stroke: var(--line); stroke-dasharray: 3 3; }
+.pf-chart .pf-a, .pf-chart .pf-h { fill: none; stroke-width: 2.5; stroke-linejoin: round; }
+.pf-chart .pf-a { stroke: var(--ink-2); } .pf-chart .pf-h { stroke: var(--accent); }
+.pf-chart .pf-a-t { fill: var(--ink-2); font-weight: 800; font-size: 12px; } .pf-chart .pf-h-t { fill: var(--accent); font-weight: 800; font-size: 12px; }
+.pf + .mu-form { margin-top: 10px; }
+.pf-tbl tbody th { text-transform: none; letter-spacing: 0; font-size: 14px; }
+.pf-tbl tbody th small { text-transform: none; letter-spacing: 0; }
+.pf-chart { max-width: 760px; }
+.pf .scroll { overflow: visible; }
+.pf-tbl { table-layout: fixed; min-width: 0; }
+.pf-tbl th, .pf-tbl td { white-space: normal; overflow-wrap: anywhere; }
+.pf-tbl thead th:first-child, .pf-tbl tbody th { width: 44%; }
+@media (max-width: 600px) {
+  .pf-tbl { font-size: 13.5px; }
+  .pf-tbl tbody th { width: 46%; padding-right: 8px; }
+  .pf-tbl td { padding: 9px 6px; }
+  .pf-chart text { font-size: 15px; }
+  .pf-chart .pf-a-t, .pf-chart .pf-h-t { font-size: 16px; }
+}
