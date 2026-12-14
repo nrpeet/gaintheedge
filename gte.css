@@ -1708,3 +1708,46 @@ progress[data-psprog] { width: 160px; vertical-align: middle; accent-color: var(
   .pf-chart text { font-size: 15px; }
   .pf-chart .pf-a-t, .pf-chart .pf-h-t { font-size: 16px; }
 }
+/* Dec 14 2026: Free Play of the Day studio (owner only) */
+.authm form.ps { max-width: 1000px; max-height: calc(100dvh - 32px); overflow: auto; }
+.ps-grid { display: grid; grid-template-columns: minmax(0, 380px) minmax(0, 1fr); gap: 20px; align-items: start; }
+.ps-prev { display: grid; gap: 6px; position: sticky; top: 0; }
+.ps-prev canvas { width: 100%; height: auto; aspect-ratio: 4 / 5; border-radius: 12px; display: block; background: #090d18; box-shadow: 0 10px 30px -12px rgba(0,0,0,.5); }
+.ps-prev small { font-size: 12px; color: var(--ink-3); }
+.ps-form { display: grid; gap: 12px; }
+.ps-row { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.authm .ps textarea { border-radius: 10px; border: 1px solid var(--line); background: var(--card-2); color: var(--ink); padding: 10px 12px; font: 500 14.5px/1.45 var(--f-body); resize: vertical; }
+.authm .ps textarea:focus { outline: 2px solid var(--accent); outline-offset: 0; }
+.authm .ps input { font-size: 15px; }
+.ps-f small { justify-self: end; font-weight: 600; color: var(--ink-3); font-size: 12px; }
+.ps-f small.bad { color: var(--loss); }
+.authm .ps-chk { display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--ink); }
+.authm .ps-chk input { width: 18px; height: 18px; }
+.ps-act { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; justify-content: flex-end; border-top: 1px solid var(--line); padding-top: 14px; }
+.ps-act .btn { padding: 0 16px; }
+.ps-st { margin: 0; font-size: 13.5px; font-weight: 600; color: var(--ink-2); }
+.ps-st.ok { color: var(--win); }
+.ps-warn { margin: 0; font-size: 13.5px; background: var(--accent-soft); color: var(--ink); border-radius: 9px; padding: 9px 11px; }
+@media (max-width: 760px) {
+  .ps-grid { grid-template-columns: 1fr; }
+  .ps-prev { position: static; max-width: 340px; justify-self: center; width: 100%; }
+  .ps-row { grid-template-columns: 1fr; }
+  .ps-act { justify-content: stretch; } .ps-act .btn { flex: 1 1 auto; }
+}
+.authm .ps input, .authm .ps textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.authm .ps .ps-chk input { width: 18px; height: 18px; flex: 0 0 auto; }
+
+/* ---- more colours (Dec 14 2026): gold on black, and a Christmas palette (holly red on pine). The Free Play image follows this choice ---- */
+:root[data-palette="gold"][data-theme="dark"] { --bg: #0b0b0c; --hero: #141210; --card: #171615; --card-2: #211f1c; --ink-2: #b0a99d; --ink-3: #8f887d; --accent: #f2b83b; --accent-ink: #1a1203; --accent-soft: rgba(242, 184, 59, .14); --accent-text: #f5c45e; --h-accent: #f2b83b; --h-ink-2: #b0a99d; }
+@media (prefers-color-scheme: dark) { :root[data-palette="gold"]:not([data-theme="light"]) { --bg: #0b0b0c; --hero: #141210; --card: #171615; --card-2: #211f1c; --ink-2: #b0a99d; --ink-3: #8f887d; --accent: #f2b83b; --accent-ink: #1a1203; --accent-soft: rgba(242, 184, 59, .14); --accent-text: #f5c45e; --h-accent: #f2b83b; --h-ink-2: #b0a99d; } }
+:root[data-palette="gold"][data-theme="light"] { --bg: #f3f1ec; --hero: #141210; --card-2: #f7f5f0; --ink-2: #5d574d; --ink-3: #6b6458; --accent: #c98a00; --accent-ink: #1a1203; --accent-soft: rgba(201, 138, 0, .12); --accent-text: #8a5d00; --h-accent: #f2b83b; }
+@media (prefers-color-scheme: light) { :root[data-palette="gold"]:not([data-theme="dark"]) { --bg: #f3f1ec; --hero: #141210; --card-2: #f7f5f0; --ink-2: #5d574d; --ink-3: #6b6458; --accent: #c98a00; --accent-ink: #1a1203; --accent-soft: rgba(201, 138, 0, .12); --accent-text: #8a5d00; --h-accent: #f2b83b; } }
+:root[data-palette="xmas"][data-theme="dark"] { --bg: #0a1711; --hero: #0f2018; --card: #12261d; --card-2: #193226; --ink-2: #a7b8ad; --ink-3: #8a9e92; --accent: #e63946; --accent-ink: #1a0505; --accent-soft: rgba(230, 57, 70, .16); --accent-text: #f2c14e; --h-accent: #e63946; --h-ink-2: #a7b8ad; }
+@media (prefers-color-scheme: dark) { :root[data-palette="xmas"]:not([data-theme="light"]) { --bg: #0a1711; --hero: #0f2018; --card: #12261d; --card-2: #193226; --ink-2: #a7b8ad; --ink-3: #8a9e92; --accent: #e63946; --accent-ink: #1a0505; --accent-soft: rgba(230, 57, 70, .16); --accent-text: #f2c14e; --h-accent: #e63946; --h-ink-2: #a7b8ad; } }
+:root[data-palette="xmas"][data-theme="light"] { --bg: #f2f5f1; --hero: #0f2018; --card-2: #f5f8f4; --ink-2: #4f6157; --ink-3: #5f7166; --accent: #c8202f; --accent-ink: #1a0505; --accent-soft: rgba(200, 32, 47, .10); --accent-text: #8a5d00; --h-accent: #e63946; }
+@media (prefers-color-scheme: light) { :root[data-palette="xmas"]:not([data-theme="dark"]) { --bg: #f2f5f1; --hero: #0f2018; --card-2: #f5f8f4; --ink-2: #4f6157; --ink-3: #5f7166; --accent: #c8202f; --accent-ink: #1a0505; --accent-soft: rgba(200, 32, 47, .10); --accent-text: #8a5d00; --h-accent: #e63946; } }
+.pop .seg.pal { display: grid; grid-template-columns: 1fr 1fr; }
+.pop .seg.pal button { white-space: normal; text-align: center; }
+.ps .ps-pal { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ps .ps-pal button { white-space: normal; }
+@media (max-width: 760px) { .ps .ps-pal { grid-template-columns: 1fr 1fr; } }
