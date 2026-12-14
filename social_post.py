@@ -1,22 +1,23 @@
-"""GainTheEdge social poster: a free pick of the day and a daily recap, on X and Instagram.
+"""GainTheEdge social poster: the GTE Free Play of the Day and its result, on X and Instagram.
 
 Runs on GitHub Actions (.github/workflows/social.yml) from a checkout of the website repository.
 
-    python social/social_post.py pick     # posts the pick you chose on the site today (or, late in the day, a random 3-star+ one)
-    python social/social_post.py need     # quick check (no browser): is there a free pick to post right now? prints yes / no
-    python social/social_post.py recap    # once a day: yesterday's results in every sport + how the free pick did
-    python social/social_post.py test     # builds both images and the post text from today's cards, posts nothing
+    python social_post.py run      # what the workflow runs: posts a Free Play you published, and the result of any finished one
+    python social_post.py need     # quick check (no browser): is there anything to post right now? prints yes / no
+    python social_post.py recap    # (optional, not scheduled) yesterday's results in every sport
+    python social_post.py test     # builds the images and the post text, posts nothing
 
-How it works
-  * The full cards are read from the members area (Supabase member_files, with the secret key), the same files members see.
-  * Grading uses the website itself: the site is opened in a headless browser with those cards, it pulls ESPN scores and
-    grades every bet exactly as members see it (teasers and player props included); this script reads window.gteGrades().
-  * You choose the free pick on the site: log in, tap "Free pick" on any of today's bets (only the site owner, listed in
-    the Supabase table site_admins, sees that button). It's saved in the table free_pick_choice and posted on the next run.
-    If you haven't chosen one by FALLBACK_HOUR (5pm ET; GitHub variable SOCIAL_FALLBACK=none turns this off), a
-    random 3-star+ pick that starts at least 30 minutes later is posted instead. It is saved to data/social/free_picks.json (public: the site shows today's free pick and the free-pick
-    record), and graded in the next recap. Losses are posted like wins.
-  * Images are made from HTML and saved under social/img/ in the repo; Instagram fetches them from the public repo.
+How it works (Dec 14 2026)
+  * On the site (logged in as the owner, listed in the Supabase table site_admins) tap "Free Play" on one of today's bets.
+    The studio shows the post image and captions; Publish saves them to the Supabase table free_pick_choice. Supabase then
+    pings this workflow (see free_play_setup.sql), so it posts within a minute or two; the 15-minute schedule is the backup.
+  * The image is drawn by the website's own code (window.gtePotdImage in gte.js), so it is exactly the preview you saw.
+  * Once the game is final (the site grades it from ESPN, as members see it), the result is posted with its own image and
+    caption: wins, losses and pushes alike. Every Free Play and its result go into data/social/free_picks.json (public: the
+    home page shows the Free Play record).
+  * If you don't choose one, nothing is posted (GitHub variable SOCIAL_FALLBACK=random brings back an automatic 3-star+ pick
+    at 5pm ET).
+  * Images are saved under social/img/ in the repo; Instagram fetches them from the public repo (JPEG, as Instagram requires).
 
 Secrets (GitHub repo -> Settings -> Secrets and variables -> Actions). Each one is only ever sent to its own service:
   SUPABASE_URL, SUPABASE_SERVICE_KEY            -> your Supabase project only
@@ -52,7 +53,7 @@ MIN_STARS = 3
 LEAD_MIN = 30                         # an automatic free pick must start at least this many minutes after it's posted
 CHOSEN_LEAD_MIN = 5                   # the pick you choose is posted as long as it hasn't started (5-minute margin)
 FALLBACK_HOUR = 17                    # ET hour after which, with no pick chosen, a random 3-star+ pick is posted
-FALLBACK = os.environ.get("SOCIAL_FALLBACK", "random").strip().lower() or "random"     # "random" or "none"
+FALLBACK = os.environ.get("SOCIAL_FALLBACK", "none").strip().lower() or "none"         # "none" (default) or "random"
 RG = "21+ · Gamble responsibly · 1-800-GAMBLER"
 
 
@@ -126,6 +127,13 @@ def chosen(day):
     return rows[0] if rows else None
 
 
+def mark_note(day, note):
+    """A short status the studio on the site shows (e.g. why a post failed). Never holds a key or token."""
+    url, hdr = _supa()
+    if url:
+        requests.patch(f"{url}/rest/v1/free_pick_choice", params={"day": f"eq.{day}"}, headers=hdr, json={"note": note[:300]}, timeout=30)
+
+
 def mark_posted(day, note=""):
     url, hdr = _supa()
     if url:
@@ -191,7 +199,9 @@ def graded(jobs, wait_day=None, timeout=120):
     {(sport, card id): [bet dicts from window.gteGrades()]}. With wait_day, waits until that day's bets are settled."""
     from playwright.sync_api import sync_playwright
     tmp = tempfile.mkdtemp()
-    shutil.copy(os.path.join(ROOT, "index.html"), tmp)
+    for f in os.listdir(ROOT):          # Dec 14 2026: the page needs its scripts and styles too (gte.js wasn't copied before)
+        if os.path.isfile(os.path.join(ROOT, f)) and f.endswith((".html", ".js", ".css", ".png", ".webmanifest")):
+            shutil.copy(os.path.join(ROOT, f), tmp)
     out = {}
     with sync_playwright() as pw:
         br = pw.chromium.launch()
@@ -269,20 +279,6 @@ def stars_html(n):
     return "★" * n + f'<span class="off">{"★" * (5 - n)}</span>'
 
 
-def pick_html(p, day):
-    k = kick_et(p.get("kickoff"))
-    when = k.strftime("%-I:%M %p ET") if k else "Today"
-    chips = [f'<span class="chip">{esc(SPORTS[p["sport"]][0])}</span>', f'<span class="chip">{esc(when)}</span>',
-             f'<span class="chip mono">{p["stake"]:g}u</span>']
-    if p.get("price") not in (None, ""):
-        chips.append(f'<span class="chip mono">{int(p["price"]):+d}</span>')
-    su = ", ".join(p.get("setups") or [])
-    return frame(f"""<div class="eb">{esc(day_name(day))}</div><h1>Free pick<br>of the day</h1>
-<div class="card"><div class="k">The pick</div><div class="pick">{esc(p["pick"])}</div><div class="game">{esc(p["game"])}</div>
-<div class="row"><span class="stars">{stars_html(p["stars"])}</span></div><div class="row">{"".join(chips)}</div>
-{f'<div class="row"><span class="game">Setup: {esc(su)}</span></div>' if su else ""}</div>""")
-
-
 def recap_html(day, rows, fp):
     tr = "".join(f'<div class="tr"><b>{esc(SPORTS[sp][0])}</b><span class="mono">{r["w"]}–{r["l"]}{"–" + str(r["p"]) if r["p"] else ""}</span>'
                  f'<span class="mono {"up" if r["u"] > 0 else "down" if r["u"] < 0 else "mut"}">{r["u"]:+.2f}u</span></div>' for sp, r in rows)
@@ -310,6 +306,115 @@ def render(html, path):
     return path
 
 
+# ------------------------------------------------------------------ the Free Play image, drawn by the website itself
+TAG = {"cfb": "NCAAF", "nfl": "NFL", "nba": "NBA", "cbb": "NCAAB"}
+
+
+def site_page(fn, timeout=60):
+    """Opens the website from this checkout in a headless browser (no log-in: Supabase is blocked) and returns fn(page)."""
+    from playwright.sync_api import sync_playwright
+    handler = functools.partial(_Quiet, directory=ROOT)
+    with socketserver.TCPServer(("127.0.0.1", 0), handler) as srv:
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        try:
+            with sync_playwright() as pw:
+                br = pw.chromium.launch()
+                ctx = br.new_context()
+                ctx.route("**/*supabase*", lambda r: r.abort())
+                pg = ctx.new_page()
+                pg.goto(f"http://127.0.0.1:{srv.server_address[1]}/index.html", wait_until="domcontentloaded")
+                pg.wait_for_function("typeof window.gtePotdImage === 'function'", timeout=timeout * 1000)
+                out = fn(pg)
+                br.close()
+        finally:
+            srv.shutdown()
+    return out
+
+
+def potd_image(spec, path):
+    """The Free Play image (1080 x 1350 JPEG), drawn by gte.js exactly as the studio preview."""
+    import base64
+    js = """async s => { const u = await window.gtePotdImage(s, 'image/jpeg');
+      return { u, ok: document.fonts.check('italic 900 40px "Big Shoulders Display"') && document.fonts.check('700 20px Archivo') }; }"""
+
+    def draw(pg):
+        r = pg.evaluate(js, spec)
+        if not r["ok"]:                               # the web fonts were slow: give them a moment and draw again
+            pg.wait_for_timeout(4000)
+            r = pg.evaluate(js, spec)
+        return r
+    r = site_page(draw)
+    url = r["u"]
+    if not str(url).startswith("data:image/jpeg"):
+        raise RuntimeError("the site couldn't draw the Free Play image")
+    if not r["ok"]:                                   # never post it in the wrong typeface
+        raise RuntimeError("the site's fonts didn't load, so the image wasn't made; the next run tries again")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(url.split(",", 1)[1]))
+    return path
+
+
+def _abbr(name):
+    w = [x for x in str(name or "").replace("(", " ").split() if x.lower() not in ("of", "the")]
+    return ("".join(x[0] for x in w[:3]) if len(w) > 1 else str(name or "")[:4]).upper()
+
+
+def spec_from_bet(p, day):
+    """A plain Free Play image for a pick that wasn't set up in the studio (the automatic fallback, or an older entry)."""
+    parts = str(p.get("game") or "").replace(" vs. ", " @ ").replace(" vs ", " @ ").split(" @ ")
+    away, home = (p.get("away") or parts[0]), (p.get("home") or (parts[1] if len(parts) > 1 else ""))
+    k = kick_et(p.get("kickoff"))
+    tip = k.strftime("%-I:%M %p ET tip") if k else ""
+    su = (p.get("setups") or [""])[0]
+    return {"sport": TAG.get(p.get("sport"), ""), "date": day_name(day, True), "away": away, "home": home, "awayAb": _abbr(away),
+            "homeAb": _abbr(home), "awayCol": "#5d6782", "homeCol": "#5d6782", "tip": tip, "pick": str(p.get("pick", "")).replace("-", "\u2212"),
+            "stars": int(p.get("stars") or 0), "tiles": [["MARKET", str(p.get("market") or "").upper()], ["SETUP", str(su).upper() or "\u2014"],
+                                                        ["TIP", tip.replace(" tip", "") or "\u2014"]], "why": ""}
+
+
+def _num(v):
+    v = abs(float(v))
+    return f"{v:.1f}".rstrip("0").rstrip(".")
+
+
+def result_parts(e, b, w, l_):
+    """The result image (the Free Play image turned into its result) and the X / Instagram text."""
+    r, mk = b["r"], str(e.get("market") or "")
+    spec = json.loads(json.dumps(e.get("spec") or spec_from_bet(e, e["date"])))
+    A, H, diff = b.get("A"), b.get("H"), b.get("diff")
+    away, home, pick = spec.get("away", ""), spec.get("home", ""), spec.get("pick") or e.get("pick", "")
+    if A is not None and H is not None:
+        lead = spec.get("awayAb") if A > H else spec.get("homeAb")
+        final = f"{lead} {max(A, H)}\u2013{min(A, H)}" if A != H else f"{A}\u2013{H}"
+        score = f"{away} {A}, {home} {H}"
+    else:
+        final, score = e.get("final") or "", e.get("final") or ""
+    if mk == "Moneyline":
+        lab = {"W": "WON BY", "L": "LOST BY", "P": "TIED"}[r]
+    elif "Total" in mk:
+        lab = {"W": "CLEARED BY", "L": "MISSED BY", "P": "LANDED ON"}[r]
+    else:
+        lab = {"W": "COVERED BY", "L": "MISSED BY", "P": "LANDED ON"}[r]
+    by = "PUSH" if r == "P" or diff is None else ("+" if r == "W" else "\u2212") + _num(diff)
+    if r == "W":
+        verdict = f"{pick} " + ("won" if mk == "Moneyline" else f"{'cleared' if 'Total' in mk else 'covered'} by {_num(diff)}" if diff is not None else "won") + "."
+    elif r == "L":
+        verdict = f"{pick} " + ("lost" if mk == "Moneyline" else f"missed by {_num(diff)}" if diff is not None else "lost") + ". We post every result, wins and losses."
+    else:
+        verdict = f"{pick} landed right on the number: a push."
+    why = f"Final: {score}. " + verdict
+    spec.update(tip="Final", why=why, result={"res": r, "away": A, "home": H, "final": final, "by": by, "byLabel": lab, "record": f"{w}\u2013{l_}"})
+    em, head = {"W": ("\u2705", "FREE PLAY WINNER"), "L": ("\u274c", "FREE PLAY LOSS"), "P": ("\u2796", "FREE PLAY PUSH")}[r]
+    text = (f"{em} {head}\n\n{pick}\nFinal: {score}\n\nFree Play record: {w}\u2013{l_}\n\n"
+            f"Every pick graded in public. 21+ #FreePlay #GainTheEdge")
+    tag = spec.get("sport") or TAG.get(e.get("sport"), "")
+    caption = (f"{em} {head}\n\n{pick} ({tag})\nFinal: {score}\n\n{verdict}\n\nFree Play record: {w}\u2013{l_}. "
+               f"Tomorrow's Free Play drops in the morning; the full card is for members: link in bio.\n\n{RG}\n\n"
+               f"#FreePlay #GainTheEdge #{tag} #SportsBetting #SportsPicks")
+    return spec, text, caption
+
+
 # ------------------------------------------------------------------ posting
 def git_push(msg):
     """Commit the social files to the site repo (Instagram needs the image at a public URL). Returns the commit sha."""
@@ -335,7 +440,8 @@ def post_x(text, img):
     from requests_oauthlib import OAuth1
     auth = OAuth1(os.environ["X_API_KEY"], os.environ["X_API_SECRET"], os.environ["X_ACCESS_TOKEN"], os.environ["X_ACCESS_SECRET"])
     with open(img, "rb") as f:
-        r = requests.post("https://api.x.com/2/media/upload", auth=auth, files={"media": ("card.png", f, "image/png")},
+        mime = "image/jpeg" if img.lower().endswith((".jpg", ".jpeg")) else "image/png"
+        r = requests.post("https://api.x.com/2/media/upload", auth=auth, files={"media": (os.path.basename(img), f, mime)},
                           data={"media_category": "tweet_image"}, timeout=120)
     if r.status_code >= 300:
         raise RuntimeError(f"X image upload failed ({r.status_code}): {r.text[:300]}")
@@ -401,10 +507,14 @@ def post_ig(caption, image_url):
     return r.json()["id"]
 
 
+PUB_ERR = []
+
+
 def publish(text, caption, img, dry):
     """Posts to each platform that's set up. Returns {"x": id, "ig": id} (errors are printed, not raised: one platform
     failing shouldn't stop the other)."""
     out = {}
+    del PUB_ERR[:]
     if dry:
         print("\n--- X ---\n" + text + "\n\n--- Instagram ---\n" + caption + f"\n\n(image: {img}; test mode: nothing posted)")
         return out
@@ -416,6 +526,7 @@ def publish(text, caption, img, dry):
             print(f"✓ posted on X: {out['x']}")
         except Exception as e:  # noqa: BLE001
             print(f"⚠️  X: {e}")
+            PUB_ERR.append("X failed: " + str(e)[:120])
     else:
         print("   X not set up (secrets missing): skipped")
     if ig_on() and repo:
@@ -425,6 +536,7 @@ def publish(text, caption, img, dry):
             print(f"✓ posted on Instagram: {out['ig']}")
         except Exception as e:  # noqa: BLE001
             print(f"⚠️  Instagram: {e}")
+            PUB_ERR.append("Instagram failed: " + str(e)[:120])
     else:
         print("   Instagram not set up (secrets missing): skipped")
     return out
@@ -446,9 +558,12 @@ def do_pick(dry=False):
         return
     ch = chosen(day)
     if ch and ch.get("posted_at") and not dry:
-        print(f"Your free pick for {day} was already posted.")
+        print(f"Your Free Play for {day} was already posted.")
         return
-    if ch:                                                   # the pick you chose on the site
+    if ch and not ch.get("publish_at"):
+        print(f"A Free Play is chosen for {day} but not published yet: open it on the site and tap Publish.")
+        return
+    if ch:                                                   # the Free Play you published on the site
         p = None
         d = card(f"{SPORTS[ch['sport']][1]}/{ch['card']}.json") if ch.get("sport") in SPORTS else None
         if d and isinstance(d.get("bets"), list):
@@ -490,32 +605,83 @@ def do_pick(dry=False):
     entry = {"date": day, "sport": p["sport"], "card": p["card"], "id": p["id"], "game": p["game"], "pick": p["pick"],
              "market": p["market"], "stars": p["stars"], "stake": p["stake"], "price": p.get("price"), "setups": p.get("setups"),
              "kickoff": p["kickoff"], "result": None, "units": None, "final": "", "posted": {}, "how": how}
-    img = render(pick_html(entry, day), os.path.join(IMG, f"{day}-pick.png"))
     w, l_ = free_record(log)
-    k = kick_et(entry["kickoff"])
-    rec = f"Free picks so far: {w}–{l_}\n" if w + l_ else ""
-    px = entry.get("price")
-    shown = entry["pick"] + (f" ({int(px):+d})" if px not in (None, "") and entry["market"] == "Moneyline" and str(int(px)) not in entry["pick"] else "")
-    text = (f"🎯 FREE PICK · {day_name(day, True)}\n\n{SPORTS[entry['sport']][0]}: {shown}\n{entry['game']}"
-            f"{' · ' + k.strftime('%-I:%M %p ET') if k else ''}\n{'★' * int(entry['stars'])} · {entry['stake']:g}u\n\n{rec}"
-            f"Every pick we make is graded in public, wins and losses: {SITE_URL}/?utm_source=x\n\n{RG}")
-    caption = (f"🎯 Free pick of the day: {shown} ({SPORTS[entry['sport']][0]}, {entry['game']}).\n\n{rec}"
-               f"Members get every pick in NCAAF, NFL, NBA and NCAAB, each one tested on past seasons first. Every bet is graded in "
-               f"public on our site: link in bio.\n\n{RG}\n\n#sportsbetting #freepick #{SPORTS[entry['sport']][0].lower()} #bettingtips")
+    if ch and ch.get("spec"):                       # the studio's image and captions, exactly as you published them
+        entry["spec"] = ch["spec"]
+        text, caption = (ch.get("caption_x") or "").strip(), (ch.get("caption_ig") or "").strip()
+        if ch.get("pick"):
+            entry["pick"] = ch["pick"]
+    else:                                           # the automatic fallback: a plain version of the same image
+        entry["spec"] = spec_from_bet(p, day)
+        k = kick_et(entry["kickoff"])
+        rec = f"Free Play record: {w}\u2013{l_}\n\n" if w + l_ else ""
+        text = (f"GTE FREE PLAY \u00b7 {day_name(day, True)}\n\n{entry['pick']}\n{entry['game']}"
+                f"{' · ' + k.strftime('%-I:%M %p ET') if k else ''}\n\n{rec}Every pick graded in public. 21+ #FreePlay #GainTheEdge")
+        caption = (f"GTE FREE PLAY OF THE DAY\n\n{entry['pick']} ({TAG.get(entry['sport'], '')}, {entry['game']})\n\n{rec}"
+                   f"Every pick we make is graded in public, wins and losses. The full card is for members: link in bio.\n\n{RG}\n\n"
+                   f"#FreePlay #GainTheEdge #SportsBetting")
+    img = potd_image(entry["spec"], os.path.join(IMG, f"{day}-pick.jpg"))
     entry["posted"] = publish(text, caption, img, dry)
     if not dry:
         # Nov 12, 2026 (outside audit): a free pick enters the public free-pick record only once it was actually posted
         # somewhere (X and/or Instagram returned a post id). If every platform failed, nothing is recorded and the next run
         # tries again.
         if not entry["posted"]:
-            print(f"⚠️  The free pick for {day} wasn't posted anywhere, so it is NOT added to the free-pick record. The next run retries.")
+            print(f"⚠️  The Free Play for {day} wasn't posted anywhere, so it is NOT added to the record. The next run retries.")
+            mark_note(day, "not posted yet: " + "; ".join(PUB_ERR) if PUB_ERR else "not posted yet")
             return
         entry["posted_at"] = now_utc().isoformat()
         log.append(entry)
         save_json(path, log)
         git_push(f"Free pick {day}")
         if how == "chosen":
-            mark_posted(day, ", ".join(f"{k}:{v}" for k, v in entry["posted"].items()))
+            mark_posted(day, ", ".join(f"{'Instagram' if k == 'ig' else 'X'} \u2713" for k in entry["posted"]) + ("; " + "; ".join(PUB_ERR) if PUB_ERR else ""))
+
+
+RESULT_AFTER_MIN = 100      # don't look for a result until this long after the start (a game is rarely over sooner)
+
+
+def results_due(log):
+    now = now_et()
+    out = []
+    for e in log:
+        if e.get("result") is None and e.get("posted"):
+            k = kick_et(e.get("kickoff"))
+            if not k or now >= k + dt.timedelta(minutes=RESULT_AFTER_MIN):
+                out.append(e)
+    return out
+
+
+def do_results(dry=False):
+    """Posts the result of every Free Play whose game is final: its own image, caption and the updated record."""
+    path = os.path.join(SOCIAL, "free_picks.json")
+    log = load_json(path, [])
+    due = results_due(log)
+    if not due:
+        print("No Free Play waiting for a result.")
+        return
+    for e in due:
+        d = card(f"{SPORTS[e['sport']][1]}/{e['card']}.json") if e.get("sport") in SPORTS else None
+        bets = graded([(e["sport"], e["card"], d)]).get((e["sport"], e["card"]), []) if d and isinstance(d.get("bets"), list) else []
+        b = next((x for x in bets if str(x.get("id")) == str(e["id"])), None)
+        if not b or b.get("r") not in ("W", "L", "P"):
+            k = kick_et(e.get("kickoff"))
+            late = k and now_et() > k + dt.timedelta(hours=36)
+            print(f"Free Play {e['date']} ({e['pick']}): " + ("no final score 36 hours after the start (postponed?); check it on the site."
+                                                              if late else "not final yet; the next run checks again."))
+            continue
+        e.update(result=b["r"], units=round(float(b.get("units") or 0), 2), final=b.get("final") or "")
+        w, l_ = free_record(log)                      # includes this result
+        spec, text, caption = result_parts(e, b, w, l_)
+        img = potd_image(spec, os.path.join(IMG, f"{e['date']}-result.jpg"))
+        posted = publish(text, caption, img, dry)
+        if dry:
+            continue
+        e["result_posted"], e["result_at"] = posted, now_utc().isoformat()
+        if not posted:
+            print("⚠️  The result was recorded but not posted anywhere (see the errors above).")
+        save_json(path, log)
+        git_push(f"Free Play result {e['date']}")
 
 
 RECAP_WAIT_UNTIL = 15        # ET hour: after this the recap posts even if a bet is still ungraded (it says how many)
@@ -590,13 +756,16 @@ def do_recap(dry=False, day=None):
 
 
 def need_pick():
-    """Without a browser: is a free pick waiting to be posted? (already posted today -> no; chosen -> yes; late -> yes)"""
+    """Without a browser: is there anything to post right now? (a published Free Play not posted yet, or a result due)"""
     day, now = now_et().date().isoformat(), now_et()
-    if any(x.get("date") == day for x in load_json(os.path.join(SOCIAL, "free_picks.json"), [])):
+    log = load_json(os.path.join(SOCIAL, "free_picks.json"), [])
+    if results_due(log):
+        return True
+    if any(x.get("date") == day for x in log):
         return False
     ch = chosen(day)
     if ch:
-        return not ch.get("posted_at")
+        return bool(ch.get("publish_at")) and not ch.get("posted_at")
     return FALLBACK == "random" and now.hour >= FALLBACK_HOUR
 
 
@@ -607,12 +776,17 @@ if __name__ == "__main__":
         print("yes" if yes else "no")
         if os.environ.get("GITHUB_OUTPUT"):
             open(os.environ["GITHUB_OUTPUT"], "a").write(f"run={'yes' if yes else 'no'}\n")
+    elif job == "run":
+        do_pick()
+        do_results()
     elif job == "pick":
         do_pick()
+    elif job == "results":
+        do_results()
     elif job == "recap":
         do_recap(day=sys.argv[2] if len(sys.argv) > 2 else None)
     elif job == "test":
         do_pick(dry=True)
-        do_recap(dry=True, day=sys.argv[2] if len(sys.argv) > 2 else None)
+        do_results(dry=True)
     else:
-        sys.exit("use: pick | need | recap | test")
+        sys.exit("use: run | need | pick | results | recap | test")
