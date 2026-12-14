@@ -1,0 +1,45 @@
+# GainTheEdge: the GTE Free Play of the Day and its result, on Instagram and X.
+# Runs when you hit Publish on the site (Supabase starts it), and every 15 minutes as a backup and to post results.
+name: Social (Free Play)
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 0-7,13-23 * * *"      # every 15 minutes, 8am to 3am Eastern
+
+concurrency:
+  group: social
+  cancel-in-progress: false
+
+permissions:
+  contents: write                       # to save the images and the Free Play record in this repo
+
+jobs:
+  post:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_KEY }}
+      X_API_KEY: ${{ secrets.X_API_KEY }}
+      X_API_SECRET: ${{ secrets.X_API_SECRET }}
+      X_ACCESS_TOKEN: ${{ secrets.X_ACCESS_TOKEN }}
+      X_ACCESS_SECRET: ${{ secrets.X_ACCESS_SECRET }}
+      IG_USER_ID: ${{ secrets.IG_USER_ID }}
+      IG_ACCESS_TOKEN: ${{ secrets.IG_ACCESS_TOKEN }}
+      SOCIAL_FALLBACK: ${{ vars.SOCIAL_FALLBACK }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q requests requests-oauthlib
+      - id: need
+        name: Anything to post?
+        run: python social_post.py need
+      - if: steps.need.outputs.run == 'yes'
+        name: Install the browser that draws the images
+        run: pip install -q playwright && python -m playwright install --with-deps chromium
+      - if: steps.need.outputs.run == 'yes'
+        name: Post the Free Play and any result
+        run: python social_post.py run
