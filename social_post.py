@@ -21,9 +21,11 @@ How it works (Dec 14 2026)
 
 Secrets (GitHub repo -> Settings -> Secrets and variables -> Actions). Each one is only ever sent to its own service:
   SUPABASE_URL, SUPABASE_SERVICE_KEY            -> your Supabase project only
-  X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET   -> api.x.com only (leave out to skip X)
+  X_CLIENT_ID, X_CLIENT_SECRET, X_REFRESH_TOKEN  -> api.x.com only (OAuth 2.0; leave out to skip X)
+    (older X apps can use X_API_KEY, X_API_SECRET, X_ACCESS_TOKEN, X_ACCESS_SECRET instead)
   IG_USER_ID, IG_ACCESS_TOKEN                   -> graph.instagram.com / graph.facebook.com only (leave out to skip Instagram)
-The Instagram token is kept fresh automatically (it expires after 60 days otherwise) in the Supabase table social_tokens.
+The Instagram token is kept fresh automatically in the Supabase table social_tokens, and so is X's refresh token
+(X hands out a new one every time it's used).
 """
 import datetime as dt
 import functools
@@ -433,21 +435,57 @@ def git_push(msg):
 
 
 def x_on():
-    return all(os.environ.get(k) for k in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"))
+    oauth2 = all(os.environ.get(k) for k in ("X_CLIENT_ID", "X_CLIENT_SECRET")) and bool(os.environ.get("X_REFRESH_TOKEN") or os.environ.get("SUPABASE_SERVICE_KEY"))
+    oauth1 = all(os.environ.get(k) for k in ("X_API_KEY", "X_API_SECRET", "X_ACCESS_TOKEN", "X_ACCESS_SECRET"))
+    return oauth2 or oauth1
+
+
+def x_token():
+    """An OAuth 2.0 access token for @gainthe_edge (Dec 14 2026: X apps made after Dec 1 2026 can't use OAuth 1.0a).
+    X's refresh tokens are single-use: each refresh returns a new one, which is saved in Supabase (social_tokens, name
+    "x_refresh") before anything is posted. The first time, the refresh token comes from the X_REFRESH_TOKEN secret."""
+    url, hdr = _supa()
+    row = None
+    if url:
+        r = requests.get(f"{url}/rest/v1/social_tokens", params={"select": "token", "name": "eq.x_refresh"}, headers=hdr, timeout=30)
+        if r.ok and r.json():
+            row = r.json()[0]
+    tried = []
+    for rt in [t for t in ((row or {}).get("token"), os.environ.get("X_REFRESH_TOKEN")) if t]:
+        if rt in tried:
+            continue
+        tried.append(rt)
+        r = requests.post("https://api.x.com/2/oauth2/token", auth=(os.environ["X_CLIENT_ID"], os.environ["X_CLIENT_SECRET"]),
+                          data={"grant_type": "refresh_token", "refresh_token": rt, "client_id": os.environ["X_CLIENT_ID"]}, timeout=30)
+        if not r.ok:
+            continue
+        j = r.json()
+        if j.get("refresh_token") and url:
+            w = requests.post(f"{url}/rest/v1/social_tokens?on_conflict=name", headers=dict(hdr, Prefer="resolution=merge-duplicates"),
+                              json={"name": "x_refresh", "token": j["refresh_token"], "refreshed_at": now_utc().isoformat()}, timeout=30)
+            if not w.ok:
+                print(f"   ⚠️  couldn't save X's new refresh token in Supabase ({w.status_code}); generate a new one in the X console if the next post fails")
+        return j["access_token"]
+    raise RuntimeError("X wouldn't refresh the token (it may have been used already or revoked): in the X Developer Console, "
+                       "Keys & Tokens -> Access Token -> Generate, and put the new refresh token in the X_REFRESH_TOKEN secret")
 
 
 def post_x(text, img):
-    from requests_oauthlib import OAuth1
-    auth = OAuth1(os.environ["X_API_KEY"], os.environ["X_API_SECRET"], os.environ["X_ACCESS_TOKEN"], os.environ["X_ACCESS_SECRET"])
+    mime = "image/jpeg" if img.lower().endswith((".jpg", ".jpeg")) else "image/png"
+    if all(os.environ.get(k) for k in ("X_CLIENT_ID", "X_CLIENT_SECRET")):
+        tok = x_token()
+        auth, hdr = None, {"Authorization": f"Bearer {tok}"}
+    else:                                                   # an older app with OAuth 1.0a keys
+        from requests_oauthlib import OAuth1
+        auth, hdr = OAuth1(os.environ["X_API_KEY"], os.environ["X_API_SECRET"], os.environ["X_ACCESS_TOKEN"], os.environ["X_ACCESS_SECRET"]), {}
     with open(img, "rb") as f:
-        mime = "image/jpeg" if img.lower().endswith((".jpg", ".jpeg")) else "image/png"
-        r = requests.post("https://api.x.com/2/media/upload", auth=auth, files={"media": (os.path.basename(img), f, mime)},
+        r = requests.post("https://api.x.com/2/media/upload", auth=auth, headers=hdr, files={"media": (os.path.basename(img), f, mime)},
                           data={"media_category": "tweet_image"}, timeout=120)
     if r.status_code >= 300:
         raise RuntimeError(f"X image upload failed ({r.status_code}): {r.text[:300]}")
     j = r.json()
     mid = (j.get("data") or {}).get("id") or j.get("media_id_string")
-    r = requests.post("https://api.x.com/2/tweets", auth=auth, json={"text": text, "media": {"media_ids": [str(mid)]}}, timeout=60)
+    r = requests.post("https://api.x.com/2/tweets", auth=auth, headers=hdr, json={"text": text, "media": {"media_ids": [str(mid)]}}, timeout=60)
     if r.status_code >= 300:
         raise RuntimeError(f"X post failed ({r.status_code}): {r.text[:300]}")
     return r.json()["data"]["id"]
