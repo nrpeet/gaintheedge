@@ -4016,8 +4016,8 @@
     var PALS = {
       navy: { bg: "#090d18", ink: "#f2f4fa", ink2: "#98a3bd", ink3: "#5d6782", line: "rgba(255,255,255,.10)", acc: "#ff6b2c", accInk: "#0b1020", why: "#c9d1e3", plate: "rgba(255,255,255,.04)" },
       charcoal: { bg: "#0f0d0c", ink: "#f4f1ee", ink2: "#a9a29b", ink3: "#6b645d", line: "rgba(255,255,255,.10)", acc: "#ff5a1f", accInk: "#1a0a03", why: "#d4cdc6", plate: "rgba(255,255,255,.04)" },
-      gold: { bg: "#0b0b0c", ink: "#f5f2ea", ink2: "#b0a99d", ink3: "#6e685f", line: "rgba(255,255,255,.10)", acc: "#f2b83b", accInk: "#1a1203", why: "#d8d1c4", plate: "rgba(255,255,255,.04)" },
-      xmas: { bg: "#0a1711", ink: "#f7f3ea", ink2: "#a7b8ad", ink3: "#5f7468", line: "rgba(255,255,255,.12)", acc: "#e63946", accInk: "#fff8f0", why: "#d5e0d8", plate: "rgba(255,255,255,.05)", snow: true, alt: "#2fa362", gold: "#f2c14e" }
+      gold: { bg: "#0a0a0a", ink: "#f5f1e8", ink2: "#b3ab9c", ink3: "#6e685f", line: "rgba(232,206,150,.14)", acc: "#d8ad55", accInk: "#1a1408", why: "#d8d1c4", plate: "rgba(232,206,150,.05)" },
+      xmas: { bg: "#08150f", ink: "#f7f3ea", ink2: "#b9c8bd", ink3: "#5f7468", line: "rgba(214,240,226,.13)", acc: "#e0303f", accInk: "#ffffff", why: "#d5e0d8", plate: "rgba(255,255,255,.05)", snow: true, alt: "#2fa362", gold: "#ffd166" }
     };
     var C = PALS.navy;
     var DISP = '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', BODY = '"Archivo", "Segoe UI", Roboto, sans-serif';
@@ -4076,6 +4076,13 @@
           for (var a = 0; a < 6; a++) { x.rotate(Math.PI / 3); x.beginPath(); x.moveTo(0, 0); x.lineTo(0, -k[2]); x.moveTo(0, -k[2] * 0.55); x.lineTo(-k[2] * 0.22, -k[2] * 0.75); x.moveTo(0, -k[2] * 0.55); x.lineTo(k[2] * 0.22, -k[2] * 0.75); x.stroke(); }
           x.restore();
         });
+      }
+      if (C.snow) {                                       // Christmas: a string of lights along the top edge
+        x.save(); x.strokeStyle = "#1d2a22"; x.lineWidth = 3; x.beginPath(); x.moveTo(0, 18);
+        for (var lx = 0; lx < W; lx += 60) x.quadraticCurveTo(lx + 30, 34, lx + 60, 18);
+        x.stroke(); var LC = ["#ff4d5e", "#ffd166", "#3ddc84", "#5ab4ff"];
+        for (var li = 0, bx = 30; bx < W; bx += 60, li++) { var col = LC[li % 4]; x.fillStyle = rgba(col, .22); x.beginPath(); x.arc(bx, 40, 17, 0, 6.2832); x.fill(); x.fillStyle = col; x.beginPath(); x.ellipse(bx, 42, 8, 11, 0, 0, 6.2832); x.fill(); x.fillStyle = "#1d2a22"; x.fillRect(bx - 5, 25, 10, 8); }
+        x.restore();
       }
       var vg = x.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, rgba(C.bg, .15)); vg.addColorStop(.55, rgba(C.bg, 0)); vg.addColorStop(1, rgba(C.bg, .85)); x.fillStyle = vg; x.fillRect(0, 0, W, H);
 
@@ -4203,7 +4210,7 @@
     return { ig: ig, x: xx };
   }
   // Settings > Colors (Dec 14 2026: gold and Christmas added); the Free Play image uses the same one unless you change it there
-  var PAL_NAMES = { navy: "Orange on navy", charcoal: "Orange on charcoal", gold: "Gold on black", xmas: "Christmas" };
+  var PAL_NAMES = { navy: "Orange on navy", charcoal: "Orange on charcoal", gold: "Black & gold", xmas: "Christmas" };
   function sitePal() { var c = document.documentElement.getAttribute("data-palette"); return PAL_NAMES[c] ? c : "navy"; }
   var POTD_RG = "21+ · Gamble responsibly · 1-800-GAMBLER";
   function xLen(t) { var n = 0; Array.from(String(t)).forEach(function (c) { n += c.codePointAt(0) > 0x10ff ? 2 : 1; }); return n; }     // X counts emoji (and most symbols) as 2
@@ -6470,6 +6477,31 @@
     })();
     if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", paint); } catch (e) {} }
     paint();
+  })();
+  // Dec 15 2026: falling snow with the Christmas colors (stops for other colors, a hidden tab, or reduced motion)
+  (function () {
+    var root = document.documentElement, cv = null, raf = 0, flakes = [], W = 0, H = 0, last = 0;
+    function want() { return root.getAttribute("data-palette") === "xmas" && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    function size() { var d = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cv.getContext("2d").setTransform(d, 0, 0, d, 0, 0); }
+    function seed() { var n = W < 720 ? 30 : 55; flakes = []; for (var i = 0; i < n; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: .8 + Math.random() * 2.2, v: .25 + Math.random() * .55, s: Math.random() * 6.28, a: .3 + Math.random() * .45 }); }
+    function frame(t) {
+      raf = requestAnimationFrame(frame);
+      var dt = Math.min(50, t - (last || t)) / 16.7; last = t;
+      var c = cv.getContext("2d"); c.clearRect(0, 0, W, H);
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i]; f.y += f.v * (1 + f.r * .35) * dt; f.s += .012 * dt; f.x += Math.sin(f.s) * .35 * dt;
+        if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
+        c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.2832); c.fillStyle = "rgba(255,255,255," + f.a + ")"; c.fill();
+      }
+    }
+    function sync() {
+      var on = want() && !document.hidden;
+      if (on && !raf) { if (!cv) { cv = document.createElement("canvas"); cv.id = "xmSnow"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); addEventListener("resize", function () { if (raf) { size(); seed(); } }); } cv.hidden = false; size(); seed(); last = 0; raf = requestAnimationFrame(frame); }
+      else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; if (cv) { cv.getContext("2d").clearRect(0, 0, W, H); cv.hidden = true; } }
+    }
+    try { new MutationObserver(sync).observe(root, { attributes: true, attributeFilter: ["data-palette"] }); } catch (e) {}
+    document.addEventListener("visibilitychange", sync);
+    sync();
   })();
   var gearBtn = document.getElementById("gearBtn"), gearPop = document.getElementById("gearPop");
   gearBtn.addEventListener("click", function (e) { e.stopPropagation(); var open = gearPop.hidden; gearPop.hidden = !open; gearBtn.setAttribute("aria-expanded", String(open)); });
