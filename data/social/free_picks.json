@@ -1,0 +1,56 @@
+[
+ {
+  "date": "2026-12-15",
+  "sport": "cbb",
+  "card": "2026-12-15",
+  "id": "401909499-home",
+  "game": "Mount St. Mary's @ Creighton",
+  "pick": "Creighton \u221231.5",
+  "market": "Spread",
+  "stars": 3,
+  "stake": 1,
+  "price": -109,
+  "setups": [
+   "Market Edge"
+  ],
+  "kickoff": "2026-12-15T20:00:00",
+  "result": null,
+  "units": null,
+  "final": "",
+  "posted": {
+   "ig": "17980756005168808"
+  },
+  "how": "chosen",
+  "spec": {
+   "pal": "xmas",
+   "tip": "8:00 PM ET tip",
+   "why": "A proven edge, but sharp money leans the other way.",
+   "away": "Mount St Marys",
+   "date": "Tue Dec 15",
+   "home": "Creighton",
+   "pick": "Creighton \u221231.5",
+   "sport": "NCAAB",
+   "stars": 3,
+   "tiles": [
+    [
+     "OUR LINE",
+     "CREI \u221233.4"
+    ],
+    [
+     "MARKET",
+     "CREI \u221231.5"
+    ],
+    [
+     "EDGE",
+     "1.9 PTS"
+    ]
+   ],
+   "awayAb": "MSM",
+   "homeAb": "CREI",
+   "awayCol": "#005596",
+   "homeCol": "#005ca9",
+   "neutral": false
+  },
+  "posted_at": "2026-12-15T20:28:16.416132+00:00"
+ }
+]
