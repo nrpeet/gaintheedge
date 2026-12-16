@@ -4017,7 +4017,8 @@
       navy: { bg: "#090d18", ink: "#f2f4fa", ink2: "#98a3bd", ink3: "#5d6782", line: "rgba(255,255,255,.10)", acc: "#ff6b2c", accInk: "#0b1020", why: "#c9d1e3", plate: "rgba(255,255,255,.04)" },
       charcoal: { bg: "#0f0d0c", ink: "#f4f1ee", ink2: "#a9a29b", ink3: "#6b645d", line: "rgba(255,255,255,.10)", acc: "#ff5a1f", accInk: "#1a0a03", why: "#d4cdc6", plate: "rgba(255,255,255,.04)" },
       gold: { bg: "#0a0a0a", ink: "#f5f1e8", ink2: "#b3ab9c", ink3: "#6e685f", line: "rgba(232,206,150,.14)", acc: "#d8ad55", accInk: "#1a1408", why: "#d8d1c4", plate: "rgba(232,206,150,.05)" },
-      xmas: { bg: "#08150f", ink: "#f7f3ea", ink2: "#b9c8bd", ink3: "#5f7468", line: "rgba(214,240,226,.13)", acc: "#e0303f", accInk: "#ffffff", why: "#d5e0d8", plate: "rgba(255,255,255,.05)", snow: true, alt: "#2fa362", gold: "#ffd166" }
+      xmas: { bg: "#08150f", ink: "#f7f3ea", ink2: "#b9c8bd", ink3: "#5f7468", line: "rgba(214,240,226,.13)", acc: "#e0303f", accInk: "#ffffff", why: "#d5e0d8", plate: "rgba(255,255,255,.05)", snow: true, alt: "#2fa362", gold: "#ffd166" },
+      nye: { bg: "#08071a", ink: "#f7f5ff", ink2: "#c4bfdc", ink3: "#6a6580", line: "rgba(220,210,255,.14)", acc: "#e8c46a", accInk: "#15100a", why: "#dcd8ec", plate: "rgba(255,255,255,.05)", confetti: true }
     };
     var C = PALS.navy;
     var DISP = '"Big Shoulders Display", "Arial Narrow", Impact, sans-serif', BODY = '"Archivo", "Segoe UI", Roboto, sans-serif';
@@ -4083,6 +4084,17 @@
         x.stroke(); var LC = ["#ff4d5e", "#ffd166", "#3ddc84", "#5ab4ff"];
         for (var li = 0, bx = 30; bx < W; bx += 60, li++) { var col = LC[li % 4]; x.fillStyle = rgba(col, .22); x.beginPath(); x.arc(bx, 40, 17, 0, 6.2832); x.fill(); x.fillStyle = col; x.beginPath(); x.ellipse(bx, 42, 8, 11, 0, 0, 6.2832); x.fill(); x.fillStyle = "#1d2a22"; x.fillRect(bx - 5, 25, 10, 8); }
         x.restore();
+      }
+      if (C.confetti) {                                   // New Year's: confetti and a gold glow up top
+        var sd = 11; function rn() { sd = (sd * 9301 + 49297) % 233280; return sd / 233280; }
+        var gq = x.createRadialGradient(W * .75, 60, 0, W * .75, 60, 520); gq.addColorStop(0, "rgba(240,199,94,.16)"); gq.addColorStop(1, "rgba(240,199,94,0)"); x.fillStyle = gq; x.fillRect(0, 0, W, H);
+        var CC = ["#f3d48a", "#e8c46a", "#e9e6f5", "#ff6fae", "#9b7bff"];
+        [[W - 190, 330, 150, "#f3d48a", .5], [W - 400, 175, 82, "#ff6fae", .44], [W - 110, 140, 64, "#e9e6f5", .4]].forEach(function (k) {   // firework bursts behind the title
+          x.save(); x.translate(k[0], k[1]); x.strokeStyle = k[3]; x.fillStyle = k[3]; x.globalAlpha = k[4]; x.lineCap = "round"; x.lineWidth = Math.max(2, k[2] / 40);
+          for (var ra = 0; ra < 24; ra++) { var an = ra * Math.PI / 12, r1 = k[2] * (.8 + rn() * .2); x.beginPath(); x.moveTo(Math.cos(an) * k[2] * .22, Math.sin(an) * k[2] * .22); x.lineTo(Math.cos(an) * r1, Math.sin(an) * r1); x.stroke(); x.beginPath(); x.arc(Math.cos(an) * (r1 + 8), Math.sin(an) * (r1 + 8), k[2] / 45 + 1.5, 0, 6.2832); x.fill(); }
+          x.restore();
+        });
+        x.save(); for (var q = 0; q < 90; q++) { var qx = rn() * W, qy = rn() * H * .92, qs = 6 + rn() * 10; x.save(); x.translate(qx, qy); x.rotate(rn() * 6.28); x.globalAlpha = .35 + rn() * .45; x.fillStyle = CC[q % 5]; x.fillRect(-qs / 2, -qs / 5, qs, qs / 2.5); x.restore(); } x.restore();
       }
       var vg = x.createLinearGradient(0, 0, 0, H); vg.addColorStop(0, rgba(C.bg, .15)); vg.addColorStop(.55, rgba(C.bg, 0)); vg.addColorStop(1, rgba(C.bg, .85)); x.fillStyle = vg; x.fillRect(0, 0, W, H);
 
@@ -4210,7 +4222,7 @@
     return { ig: ig, x: xx };
   }
   // Settings > Colors (Dec 14 2026: gold and Christmas added); the Free Play image uses the same one unless you change it there
-  var PAL_NAMES = { navy: "Orange on navy", charcoal: "Orange on charcoal", gold: "Black & gold", xmas: "Christmas" };
+  var PAL_NAMES = { navy: "Orange on navy", charcoal: "Orange on charcoal", gold: "Black & gold", xmas: "Christmas", nye: "New Year's" };
   function sitePal() { var c = document.documentElement.getAttribute("data-palette"); return PAL_NAMES[c] ? c : "navy"; }
   var POTD_RG = "21+ · Gamble responsibly · 1-800-GAMBLER";
   function xLen(t) { var n = 0; Array.from(String(t)).forEach(function (c) { n += c.codePointAt(0) > 0x10ff ? 2 : 1; }); return n; }     // X counts emoji (and most symbols) as 2
@@ -4222,6 +4234,63 @@
   window.gtePotdImage = function (spec, type) {
     return potdFonts().then(function () { var cv = document.createElement("canvas"); potdDraw(cv, spec); return cv.toDataURL(type || "image/jpeg", 0.93); });
   };
+  // Dec 16 2026: TikTok. TikTok's API only posts publicly after an audit, so the studio makes the video and you post it
+  // from your phone: an 8-second vertical (1080 x 1920) clip of the Free Play card, kept clear of TikTok's buttons.
+  var POTD_ACC = { navy: "#ff6b2c", charcoal: "#ff6b2c", gold: "#d8ad55", xmas: "#e0303f", nye: "#e8c46a" };
+  function potdTikTok(s) {
+    var em = /NBA|NCAAB/.test(s.sport) ? "🏀" : "🏈", tag = function (n) { return "#" + String(n || "").replace(/[^A-Za-z0-9]/g, ""); };
+    return em + " Free Play of the Day: " + s.pick + "\n" + s.away + " @ " + s.home + (s.tip ? " · " + s.tip.replace(" tip", "") : "") + "\n\n" +
+      (s.why ? s.why + "\n\n" : "") + "Our model's read, graded in public, win or lose. Follow to see how it lands. 21+ · for entertainment.\n\n" +
+      ["#GainTheEdge", "#FreePlay", tag(s.sport), tag(s.away), tag(s.home), "#sportsanalytics"].join(" ");
+  }
+  function potdVideo(s, onTick) {
+    var types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+    var mime = window.MediaRecorder ? types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] : null;
+    if (!mime) return Promise.reject(new Error("This browser can't record video. Try Chrome or Safari."));
+    return potdFonts().then(function () {
+      var card = document.createElement("canvas"); potdDraw(card, s);
+      var bg = card.getContext("2d").getImageData(6, 6, 1, 1).data, bgc = "rgb(" + bg[0] + "," + bg[1] + "," + bg[2] + ")";
+      var acc = POTD_ACC[s.pal] || POTD_ACC.navy, W = 1080, H = 1920, D = 8000;
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d");
+      var back = document.createElement("canvas"); back.width = W; back.height = H; var bx = back.getContext("2d");   // the blurred backdrop, drawn once
+      bx.fillStyle = bgc; bx.fillRect(0, 0, W, H);
+      try { bx.filter = "blur(36px) brightness(0.45)"; } catch (e) {}
+      var sc = H / card.height; bx.drawImage(card, (W - card.width * sc) / 2, 0, card.width * sc, H); bx.filter = "none";
+      bx.fillStyle = "rgba(0,0,0,0.35)"; bx.fillRect(0, 0, W, H);
+      var cw = 880, ch = Math.round(cw * card.height / card.width), cx0 = 60, cy0 = 300;   // card clear of TikTok's right-side buttons and bottom caption
+      function ease(t) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3); }
+      function frame(ms) {
+        var t = ms / 1000;
+        x.drawImage(back, 0, 0);
+        x.textAlign = "left"; x.textBaseline = "alphabetic";
+        var a1 = ease(t / 0.6);
+        x.globalAlpha = a1; x.fillStyle = acc; x.font = 'italic 900 78px "Big Shoulders Display", Impact, sans-serif';
+        x.fillText("FREE PLAY OF THE DAY", cx0, 210 - (1 - a1) * 30);
+        x.fillStyle = "#ffffff"; x.font = '700 34px Archivo, Arial, sans-serif'; x.globalAlpha = a1 * 0.85; x.fillText("GainTheEdge · " + (s.date || ""), cx0, 262);
+        var a2 = ease((t - 0.25) / 0.9), z = 0.9 + 0.1 * a2 + 0.03 * Math.max(0, (t - 1.2) / (D / 1000 - 1.2));
+        var w = cw * z, h = ch * z, px = cx0 + (cw - w) / 2, py = cy0 + (ch - h) / 2;
+        x.globalAlpha = a2; x.save(); x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 50; x.shadowOffsetY = 18;
+        x.drawImage(card, px, py, w, h); x.restore();
+        var a3 = ease((t - 2) / 0.8);
+        x.globalAlpha = a3; x.fillStyle = "#ffffff"; x.font = '800 44px Archivo, Arial, sans-serif';
+        x.fillText("Result posted after the game.", cx0, cy0 + ch + 110 - (1 - a3) * 20);
+        x.fillStyle = acc; x.fillText("Follow so you don't miss it.", cx0, cy0 + ch + 168 - (1 - a3) * 20);
+        x.globalAlpha = 1;
+      }
+      frame(0);
+      return new Promise(function (res, rej) {
+        var st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 8000000 }), parts = [];
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
+        rec.onerror = function (e) { rej(e.error || new Error("recording failed")); };
+        rec.onstop = function () { res({ blob: new Blob(parts, { type: mime.split(";")[0] }), ext: mime.indexOf("mp4") >= 0 ? "mp4" : "webm" }); };
+        var t0 = performance.now(); rec.start(250);
+        (function loop() {
+          var ms = performance.now() - t0; frame(Math.min(ms, D)); if (onTick) onTick(Math.min(1, ms / D));
+          if (ms < D) requestAnimationFrame(loop); else setTimeout(function () { rec.stop(); }, 120);
+        })();
+      });
+    });
+  }
   function freeStudio(id) {
     if (!SB || !AUTH.admin) return;
     var x = ((state.data && state.data.bets) || []).filter(function (y) { return String(y.id) === String(id); })[0]; if (!x) return;
@@ -4243,9 +4312,9 @@
       '<label class="ps-f wide">X post<textarea data-k="x" rows="5">' + esc(cap.x) + '</textarea><small data-cnt="x"></small></label>' +
       '<button type="button" class="lnk" data-recap>Rewrite both captions from the image</button>' +
       "</div></div>" +
-      '<div class="ps-act"><button type="button" class="btn ghost" data-dl>Download image</button><button type="button" class="btn ghost" data-cp="ig">Copy Instagram caption</button><button type="button" class="btn ghost" data-cp="x">Copy X post</button>' +
+      '<div class="ps-act"><button type="button" class="btn ghost" data-dl>Download image</button><button type="button" class="btn ghost" data-vid>🎬 TikTok video</button><button type="button" class="btn ghost" data-tt>Copy TikTok caption</button><button type="button" class="btn ghost" data-cp="ig">Copy Instagram caption</button><button type="button" class="btn ghost" data-cp="x">Copy X post</button>' +
       (posted ? '<span class="ps-st ok">✓ Posted ' + esc(new Date(c.posted_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })) + (c.note ? " · " + esc(c.note) : "") + "</span>"
-        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to Instagram & X") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
+        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to Instagram, X & Threads") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
       '</div><p class="ps-st" data-st>' + (queued ? "⏳ Queued: it posts within a few minutes" + (c.note ? " (" + esc(c.note) + ")" : "") + "." : "") + "</p></form>", function (m, close) {
       var cv = m.querySelector("canvas"), stars0 = s.stars || rated(x).stars || 0, t;
       function read() {
@@ -4265,6 +4334,21 @@
         if (b.hasAttribute("data-ppal")) { s.pal = b.getAttribute("data-ppal"); [].forEach.call(m.querySelectorAll("[data-ppal]"), function (y) { y.setAttribute("aria-pressed", String(y === b)); }); draw(); return; }
         if (b.hasAttribute("data-recap")) { read(); var cc = potdCaptions(s, x); m.querySelector('[data-k="ig"]').value = cc.ig; m.querySelector('[data-k="x"]').value = cc.x; count(); return; }
         if (b.hasAttribute("data-dl")) { read(); window.gtePotdImage(s).then(function (u2) { var a = document.createElement("a"); a.href = u2; a.download = "GTE-Free-Play-" + etDay() + ".jpg"; document.body.appendChild(a); a.click(); a.remove(); }); return; }
+        if (b.hasAttribute("data-tt")) { read(); var tv = potdTikTok(s);
+          (navigator.clipboard ? navigator.clipboard.writeText(tv) : Promise.reject()).then(function () { toast("TikTok caption copied"); }, function () { toast("Couldn’t copy"); }); return; }
+        if (b.hasAttribute("data-vid")) {
+          read(); b.disabled = true; var lab = b.textContent;
+          potdVideo(s, function (p) { b.textContent = "Recording " + Math.round(p * 100) + "%"; }).then(function (v) {
+            b.disabled = false; b.textContent = lab;
+            var name = "GTE-Free-Play-" + etDay() + "." + v.ext, f = window.File ? new File([v.blob], name, { type: v.blob.type }) : null;
+            if (f && navigator.canShare && navigator.canShare({ files: [f] })) {      // on a phone: straight to the share sheet (pick TikTok)
+              navigator.share({ files: [f], text: potdTikTok(s) }).catch(function () {}); return;
+            }
+            var a = document.createElement("a"); a.href = URL.createObjectURL(v.blob); a.download = name; document.body.appendChild(a); a.click(); a.remove();
+            toast("Video saved. Post it on TikTok with the TikTok caption.");
+          }, function (er) { b.disabled = false; b.textContent = lab; say("Couldn’t make the video: " + esc((er && er.message) || er)); });
+          return;
+        }
         if (b.hasAttribute("data-cp")) { var v = m.querySelector('[data-k="' + b.getAttribute("data-cp") + '"]').value;
           (navigator.clipboard ? navigator.clipboard.writeText(v) : Promise.reject()).then(function () { toast("Copied"); }, function () { toast("Couldn’t copy: select the text and copy it"); }); return; }
         if (b.hasAttribute("data-unpub")) { b.disabled = true; SB.from("free_pick_choice").delete().eq("day", etDay()).then(function (r) { if (r && r.error) { b.disabled = false; return say("Couldn’t cancel: " + esc(r.error.message)); } FREE.choice = null; close(); render(); toast("Free Play cancelled"); }); return; }
@@ -4280,7 +4364,7 @@
             chosen_by: AUTH.user.id, chosen_at: new Date().toISOString(), spec: s, caption_ig: ig, caption_x: xp, publish_at: new Date().toISOString(), posted_at: null, note: null }, { onConflict: "day" }).select().maybeSingle().then(function (r) {
             b.disabled = false;
             if (r && r.error) return say("Couldn’t publish: " + esc(r.error.message) + (/column|schema/i.test(r.error.message) ? " (run the Free Play setup SQL in Supabase first)" : ""));
-            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to Instagram and X");
+            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to Instagram, X and Threads");
           }, function (er) { b.disabled = false; say("Couldn’t publish: " + esc((er && er.message) || er)); });
         }
       });
@@ -6478,12 +6562,14 @@
     if (window.matchMedia) { try { matchMedia("(prefers-color-scheme: light)").addEventListener("change", paint); } catch (e) {} }
     paint();
   })();
-  // Dec 15 2026: falling snow with the Christmas colors (stops for other colors, a hidden tab, or reduced motion)
+  // Dec 15 2026: falling snow with the Christmas colors, confetti with New Year's (stops for other colors, a hidden tab, or reduced motion)
   (function () {
     var root = document.documentElement, cv = null, raf = 0, flakes = [], W = 0, H = 0, last = 0;
-    function want() { return root.getAttribute("data-palette") === "xmas" && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
+    function mode() { var p = root.getAttribute("data-palette"); return p === "xmas" || p === "nye" ? p : ""; }
+    function want() { return !!mode() && !(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches); }
     function size() { var d = Math.min(window.devicePixelRatio || 1, 2); W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cv.getContext("2d").setTransform(d, 0, 0, d, 0, 0); }
-    function seed() { var n = W < 720 ? 30 : 55; flakes = []; for (var i = 0; i < n; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: .8 + Math.random() * 2.2, v: .25 + Math.random() * .55, s: Math.random() * 6.28, a: .3 + Math.random() * .45 }); }
+    var CONF = ["#f3d48a", "#e8c46a", "#e9e6f5", "#ff6fae", "#9b7bff"], kind = "";
+    function seed() { kind = mode(); var n = W < 720 ? 30 : 55; flakes = []; for (var i = 0; i < n; i++) flakes.push({ x: Math.random() * W, y: Math.random() * H, r: .8 + Math.random() * 2.2, v: .25 + Math.random() * .55, s: Math.random() * 6.28, a: .3 + Math.random() * .45, c: CONF[i % 5], t: Math.random() * 6.28, w: .02 + Math.random() * .05 }); }
     function frame(t) {
       raf = requestAnimationFrame(frame);
       var dt = Math.min(50, t - (last || t)) / 16.7; last = t;
@@ -6491,11 +6577,13 @@
       for (var i = 0; i < flakes.length; i++) {
         var f = flakes[i]; f.y += f.v * (1 + f.r * .35) * dt; f.s += .012 * dt; f.x += Math.sin(f.s) * .35 * dt;
         if (f.y > H + 4) { f.y = -4; f.x = Math.random() * W; }
-        c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.2832); c.fillStyle = "rgba(255,255,255," + f.a + ")"; c.fill();
+        if (kind === "nye") { f.t += f.w * dt; c.save(); c.translate(f.x, f.y); c.rotate(f.t); c.scale(1, Math.cos(f.t * 1.7)); c.globalAlpha = .55 + f.a * .5; c.fillStyle = f.c; c.fillRect(-f.r * 1.6, -f.r * .8, f.r * 3.2, f.r * 1.6); c.restore(); }
+        else { c.beginPath(); c.arc(f.x, f.y, f.r, 0, 6.2832); c.fillStyle = "rgba(255,255,255," + f.a + ")"; c.fill(); }
       }
     }
     function sync() {
       var on = want() && !document.hidden;
+      if (on && raf && kind !== mode()) seed();
       if (on && !raf) { if (!cv) { cv = document.createElement("canvas"); cv.id = "xmSnow"; cv.setAttribute("aria-hidden", "true"); document.body.appendChild(cv); addEventListener("resize", function () { if (raf) { size(); seed(); } }); } cv.hidden = false; size(); seed(); last = 0; raf = requestAnimationFrame(frame); }
       else if (!on && raf) { cancelAnimationFrame(raf); raf = 0; if (cv) { cv.getContext("2d").clearRect(0, 0, W, H); cv.hidden = true; } }
     }
