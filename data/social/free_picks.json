@@ -14,9 +14,9 @@
    "Market Edge"
   ],
   "kickoff": "2026-12-15T20:00:00",
-  "result": null,
-  "units": null,
-  "final": "",
+  "result": "W",
+  "units": 0.92,
+  "final": "53\u201385",
   "posted": {
    "ig": "17980756005168808"
   },
@@ -51,6 +51,10 @@
    "homeCol": "#005ca9",
    "neutral": false
   },
-  "posted_at": "2026-12-15T20:28:16.416132+00:00"
+  "posted_at": "2026-12-15T20:28:16.416132+00:00",
+  "result_posted": {
+   "ig": "18459501733127930"
+  },
+  "result_at": "2026-12-16T07:44:47.065916+00:00"
  }
 ]
