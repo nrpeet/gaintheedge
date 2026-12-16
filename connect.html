@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Connect accounts · GainTheEdge</title>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #090d18; color: #f2f4fa; font: 16px/1.5 Archivo, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { width: min(460px, 92vw); padding: 28px; border-radius: 16px; background: #121a2d; border: 1px solid rgba(255,255,255,.08); }
+  h1 { font-size: 22px; margin: 0 0 6px; }
+  p { color: #b7c0d6; margin: 0 0 18px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 0; border-top: 1px solid rgba(255,255,255,.08); }
+  .row b { display: block; } .row small { color: #8d97b0; }
+  button { border: 0; border-radius: 10px; padding: 11px 18px; font: 700 15px/1 inherit; cursor: pointer; background: #ff6b2c; color: #1a0c04; white-space: nowrap; }
+  button:disabled { opacity: .5; cursor: default; }
+  .ok { color: #2fd27a; font-weight: 700; } .bad { color: #ff4d5e; font-weight: 700; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect accounts</h1>
+  <p id="msg">Checking that you're logged in as the owner…</p>
+  <div id="rows"></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.3/dist/umd/supabase.js"></script>
+<script>
+// Dec 16 2026: lets the Free Play poster post for @gainthe_edge on X and @gain.the.edge on Threads. Owner only.
+// Each service sends you back here with a one-time code; Supabase trades it for a token (x_connect / threads_connect),
+// so no app secret is ever in this page.
+(function () {
+  var SB = supabase.createClient("https://lswipztkythkhoaattlq.supabase.co", "sb_publishable_kcmlrR9u9B3raRnUWCbxBA_lbVXuWTz");
+  var REDIRECT = "https://gaintheedge.io/connect.html";
+  var SVC = {
+    x: { name: "X", who: "@gainthe_edge", idFn: "x_client_id",
+         url: function (id, st, ch) { return "https://x.com/i/oauth2/authorize?" + new URLSearchParams({ response_type: "code", client_id: id, redirect_uri: REDIRECT,
+           scope: "tweet.read tweet.write users.read media.write offline.access", state: st, code_challenge: ch, code_challenge_method: "S256" }); } },
+    th: { name: "Threads", who: "@gain.the.edge", idFn: "threads_app_id",
+          url: function (id, st) { return "https://threads.net/oauth/authorize?" + new URLSearchParams({ client_id: id, redirect_uri: REDIRECT,
+            scope: "threads_basic,threads_content_publish", response_type: "code", state: st }); } }
+  };
+  var msg = document.getElementById("msg"), rows = document.getElementById("rows");
+  function say(html, cls) { msg.innerHTML = html; msg.className = cls || ""; }
+  function b64url(bytes) { var s = ""; for (var i = 0; i < bytes.length; i++) s += String.fromCharCode(bytes[i]); return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, ""); }
+  function rand(n) { var a = new Uint8Array(n); crypto.getRandomValues(a); return b64url(a); }
+  rows.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("[data-svc]"); if (!b) return;
+    var k = b.getAttribute("data-svc"), sv = SVC[k]; b.disabled = true;
+    SB.rpc(sv.idFn).then(function (r) {
+      if (r.error || !r.data) { b.disabled = false; say(r.error ? "This page is for the site owner only." : "Add the " + sv.name + " app ID in Supabase Vault first.", "bad"); return; }
+      var verifier = rand(48), state = rand(16);
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)).then(function (h) {
+        sessionStorage.setItem("gte.connect", JSON.stringify({ svc: k, verifier: verifier, state: state }));
+        location.href = sv.url(r.data, state, b64url(new Uint8Array(h)));
+      });
+    });
+  });
+  var q = new URLSearchParams(location.search);
+
+  if (q.get("code") || q.get("error")) {                         // back from X or Threads: trade the code right away
+    var code = q.get("code"), state = q.get("state"), err = q.get("error") || q.get("error_reason");
+    var saved = {}; try { saved = JSON.parse(sessionStorage.getItem("gte.connect") || "{}"); } catch (e) {}
+    history.replaceState(null, "", location.pathname);            // keep the code out of the address bar
+    sessionStorage.removeItem("gte.connect");
+    var sv = SVC[saved.svc];
+    if (!sv || !saved.state || saved.state !== state) { say("That link didn't come from this page. Click Connect again.", "bad"); return start(); }
+    if (err) { say(sv.name + " didn't connect (" + err + "). You can try again.", "bad"); return start(); }
+    say("Saving the " + sv.name + " connection…");
+    var call = saved.svc === "x" ? SB.rpc("x_connect", { p_code: code, p_verifier: saved.verifier }) : SB.rpc("threads_connect", { p_code: code });
+    call.then(function (r) {
+      var d = r.data || {};
+      if (r.error || !d.ok) { say(sv.name + " didn't connect: " + ((r.error && r.error.message) || d.error || "unknown error"), "bad"); return start(); }
+      if (saved.svc === "x" && String(d.scope || "").indexOf("media.write") < 0) {
+        say("X connected, but without permission to post images (" + (d.scope || "no scopes") + "). Click Connect X again and allow everything.", "bad"); return start();
+      }
+      say("✓ " + sv.name + " is connected. Free Plays will post there automatically.", "ok"); start();
+    });
+    return;
+  }
+  start();
+
+  function start() {
+    SB.auth.getSession().then(function (s) {
+      if (!s.data || !s.data.session) {
+        say("Log in on <a href='/' style='color:#ff6b2c'>gaintheedge.io</a> with the owner account first, then come back to this page.", "bad"); return;
+      }
+      if (!msg.className) say("Connect each account once. You'll approve on X or Threads and come straight back here.");
+      rows.innerHTML = Object.keys(SVC).map(function (k) {
+        return '<div class="row"><span><b>' + SVC[k].name + "</b><small>" + SVC[k].who + '</small></span><button type="button" data-svc="' + k + '">Connect ' + SVC[k].name + "</button></div>";
+      }).join("");
+    });
+  }
+})();
+</script>
+</body>
+</html>
