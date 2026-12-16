@@ -56,5 +56,59 @@
    "ig": "18459501733127930"
   },
   "result_at": "2026-12-16T07:44:47.065916+00:00"
+ },
+ {
+  "date": "2026-12-16",
+  "sport": "nba",
+  "card": "2026-12-16",
+  "id": "401910123-fade-the-sim-home",
+  "game": "SA @ TOR",
+  "pick": "TOR \u22122.5",
+  "market": "Spread",
+  "stars": 1,
+  "stake": 0.5,
+  "price": -110,
+  "setups": [
+   "Fade the Sim"
+  ],
+  "kickoff": "2026-12-16T19:30:00-05:00",
+  "result": null,
+  "units": null,
+  "final": "",
+  "posted": {
+   "ig": "18125826052953541"
+  },
+  "how": "chosen",
+  "spec": {
+   "pal": "xmas",
+   "tip": "7:30 PM ET tip",
+   "why": "Our line has TOR by 5.1; the market TOR by 2.6: 2.5 pts of value on TOR.",
+   "away": "SA",
+   "date": "Wed Dec 16",
+   "home": "TOR",
+   "pick": "TOR \u22122.5",
+   "sport": "NBA",
+   "stars": 1,
+   "tiles": [
+    [
+     "MARKET",
+     "NBA"
+    ],
+    [
+     "SETUP",
+     "INJURY"
+    ],
+    [
+     "TIP",
+     "7:30 PM ET"
+    ]
+   ],
+   "awayAb": "SA",
+   "homeAb": "TOR",
+   "awayCol": "#5d6782",
+   "homeCol": "#5d6782",
+   "neutral": false
+  },
+  "posted_at": "2026-12-16T20:04:29.290689+00:00"
  }
 ]
