@@ -4243,41 +4243,150 @@
       (s.why ? s.why + "\n\n" : "") + "Our model's read, graded in public, win or lose. Follow to see how it lands. 21+ · for entertainment.\n\n" +
       ["#GainTheEdge", "#FreePlay", tag(s.sport), tag(s.away), tag(s.home), "#sportsanalytics"].join(" ");
   }
+  // Dec 16 2026 (v2): the Free Play video as kinetic type, 9 seconds, 1080 x 1920: a hook, the matchup, the market's number
+  // against ours, the pick, then the card. Real numbers only (from the image's tiles); TikTok's buttons and caption area
+  // (right edge, bottom 320 px) stay clear. frame(ms) draws that moment on the returned canvas.
+  var POTD_BG = { navy: "#0b1220", charcoal: "#121212", gold: "#0a0a0a", xmas: "#08150f", nye: "#08071a" };
+  function potdScene(s) {
+    return potdFonts().then(function () {
+      var card = document.createElement("canvas"); potdDraw(card, s);
+      var W = 1080, H = 1920, D = 9000, L = 90, MW = 840;
+      var acc = POTD_ACC[s.pal] || POTD_ACC.navy, bg = POTD_BG[s.pal] || POTD_BG.navy, ink = "#ffffff";
+      var accInk = /gold|nye/.test(s.pal) ? "#15100a" : "#ffffff";
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d");
+      var clear = !!s.overFootage;                         // Dec 16 2026: drawn over Higgsfield footage: no backdrop, just a shade for legibility
+      var BIG = 'italic 900 %px "Big Shoulders Display", Impact, sans-serif', SANS = '800 %px Archivo, Arial, sans-serif';
+      function F(f, px) { return f.replace("%", px); }
+      function cl(v) { return Math.max(0, Math.min(1, v)); }
+      function seg(t, a, b) { return cl((t - a) / (b - a)); }
+      function eo(v) { return 1 - Math.pow(1 - v, 3); }
+      function eb(v) { var c = 1.70158; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2); }
+      function fit(str, f, px, mw) { x.font = F(f, px); while (px > 40 && x.measureText(str).width > mw) { px -= 4; x.font = F(f, px); } return px; }
+      function say(str, f, px, col, X, Y, a, sc) {
+        if (a <= 0) return;
+        if (clear && sc && sc > 1.03) {                   // over footage: a short motion trail while it slams in
+          for (var gh = 3; gh >= 1; gh--) { x.save(); x.globalAlpha = a * 0.12 * (4 - gh); x.translate(X, Y); var gs = sc + (sc - 1) * gh * 0.6; x.scale(gs, gs);
+            x.font = F(f, px); x.fillStyle = col; x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillText(str, 0, 0); x.restore(); }
+        }
+        x.save(); x.globalAlpha = a; x.translate(X, Y); if (sc && sc !== 1) x.scale(sc, sc);
+        if (clear) { x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 24; x.shadowOffsetY = 6; }
+        x.font = F(f, px); x.fillStyle = col; x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillText(str, 0, 0); x.restore();
+      }
+      var tl = s.tiles || [], tv = function (re) { var t = tl.filter(function (z) { return re.test(z[0]); })[0]; return t && t[1] && t[1] !== "—" ? t[1] : ""; };
+      var mkt = tv(/MARKET|LINE NOW|BOOK/i), ours = tv(/OUR/i), edge = tv(/EDGE/i);
+      var num = function (v) { var m = /([+−-]?\d+(\.\d+)?)\s*$/.exec(String(v).replace("−", "-")); return m ? parseFloat(m[1]) : null; };
+      var tag = function (v) { return String(v).replace(/\s*[+−-]?\d+(\.\d+)?\s*$/, ""); };
+      var hasGap = mkt && ours && num(mkt) != null && num(ours) != null;
+      var away = String(s.away || "").toUpperCase(), home = String(s.home || "").toUpperCase(), pick = String(s.pick || "").toUpperCase();
+      var pAway = fit(away, BIG, 190, MW), pHome = fit(home, BIG, 190, MW), pPick = fit(pick, BIG, 260, MW);
+      var pm = /^(.*?)\s+([+−-]?\d+(\.\d+)?|ML|OVER.*|UNDER.*)$/i.exec(pick), pick1 = "", pick2 = pick;   // a long pick goes on two lines
+      if (pPick < 170 && pm) { pick1 = pm[1]; pick2 = pm[2]; pPick = fit(pick2, BIG, 300, MW); }
+      var pP1 = pick1 ? fit(pick1, BIG, 150, MW) : 0, pBot = 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.95;
+      var pMk = Math.min(fit(String(mkt).toUpperCase(), BIG, 200, MW), fit(String(ours).toUpperCase(), BIG, 200, MW));
+      var stripes = document.createElement("canvas"); stripes.width = W; stripes.height = H;   // the moving texture, drawn once
+      var sx = stripes.getContext("2d"); sx.strokeStyle = acc; sx.globalAlpha = 0.07; sx.lineWidth = 26;
+      for (var k = -H; k < W + H; k += 120) { sx.beginPath(); sx.moveTo(k, 0); sx.lineTo(k - H * 0.55, H); sx.stroke(); }
+      var cw = 780, ch = Math.round(cw * card.height / card.width);
+      function base(t, col) {
+        if (clear) { x.clearRect(0, 0, W, H); var sh = x.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, "rgba(0,0,0,0.55)"); sh.addColorStop(1, "rgba(0,0,0,0.15)"); x.fillStyle = sh; x.fillRect(0, 0, W, H); var sv = x.createLinearGradient(0, H * 0.45, 0, H); sv.addColorStop(0, "rgba(0,0,0,0)"); sv.addColorStop(1, "rgba(0,0,0,0.6)"); x.fillStyle = sv; x.fillRect(0, 0, W, H); return; }
+        x.fillStyle = col || bg; x.fillRect(0, 0, W, H);
+        x.save(); x.translate(-((t * 40) % 120), 0); x.drawImage(stripes, 0, 0); x.restore();
+        var g = x.createRadialGradient(W / 2, H * 0.45, 200, W / 2, H * 0.45, H * 0.8); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.55)");
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+      }
+      function flash(t, at) { var a = 1 - seg(t, at, at + 0.18); if (t >= at && a > 0) { x.fillStyle = "rgba(255,255,255," + ((clear ? 0.3 : 0.55) * a) + ")"; x.fillRect(0, 0, W, H); } }
+      function shake(t, at, amp) { var q = seg(t, at, at + 0.3); if (q <= 0 || q >= 1) return [0, 0]; var d = amp * (1 - q); return [Math.sin(t * 90) * d, Math.cos(t * 70) * d]; }
+      function bar(X, Y, w, h, col, a) { x.save(); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.moveTo(X + 24, Y); x.lineTo(X + w, Y); x.lineTo(X + w - 24, Y + h); x.lineTo(X, Y + h); x.closePath(); x.fill(); x.restore(); }
+      var T2 = 1.4, T3 = 3.1, T4 = hasGap ? 5.5 : 3.1, T5 = T4 + 2.0;
+      function frame(ms) {
+        var t = ms / 1000;
+        if (t < T2) {                                     // 1. the hook
+          base(t);
+          bar(L - 30, 700, eo(seg(t, 0.45, 0.8)) * 980, 300, acc, 0.9);
+          var sk = shake(t, 0.5, 14), w = [["FREE", 300, 0.0], ["PLAY", 300, 0.14], ["OF THE DAY", 150, 0.3]];
+          w.forEach(function (z, n) { var q = seg(t, z[2], z[2] + 0.22); say(z[0], BIG, z[1], ink, L + sk[0], [620, 900, 1060][n] + sk[1], q, 1 + 0.5 * (1 - eo(q))); });
+          say("GainTheEdge · " + (s.date || ""), SANS, 40, acc, L, 1160, eo(seg(t, 0.55, 0.8)));
+        } else if (t < T3) {                              // 2. the matchup
+          base(t);
+          var a1 = eo(seg(t, T2, T2 + 0.35)), a2 = eo(seg(t, T2 + 0.15, T2 + 0.5));
+          say("AWAY", SANS, 38, acc, L, 520, a1);
+          say(away, BIG, pAway, ink, L - (1 - a1) * 900, 520 + pAway * 0.92, 1);
+          var pa = eb(seg(t, T2 + 0.25, T2 + 0.5));
+          x.save(); x.globalAlpha = cl(pa); x.translate(L + 70, 930); x.scale(pa, pa); x.fillStyle = acc; x.beginPath(); x.arc(0, 0, 70, 0, 6.2832); x.fill();
+          x.font = F(BIG, 90); x.fillStyle = accInk; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("@", 0, 4); x.restore();
+          say("HOME", SANS, 38, acc, L, 1100, a2);
+          say(home, BIG, pHome, ink, L + (1 - a2) * 900, 1100 + pHome * 0.92, 1);
+          say(String(s.tip || "").toUpperCase(), SANS, 40, "rgba(255,255,255,.75)", L, 1460, eo(seg(t, T2 + 0.6, T2 + 0.9)));
+          flash(t, T2);
+        } else if (t < T4) {                              // 3. their number vs ours
+          base(t);
+          var m1 = eo(seg(t, T3, T3 + 0.25)), m2 = eo(seg(t, T3 + 0.6, T3 + 0.85)), cnt = eo(seg(t, T3 + 0.7, T3 + 1.3));
+          say("THE MARKET SAYS", SANS, 44, "rgba(255,255,255,.7)", L, 740, m1);
+          say(String(mkt).toUpperCase(), BIG, pMk, ink, L, 940, m1, 1 + 0.3 * (1 - m1));
+          var a = num(mkt), b = num(ours), v = a + (b - a) * cnt, sg = v > 0 ? "+" : v < 0 ? "−" : "";
+          say("OUR MODEL SAYS", SANS, 44, acc, L, 1120, m2);
+          say((tag(ours) + " " + sg + Math.abs(v).toFixed(1)).toUpperCase(), BIG, pMk, acc, L, 1320, m2, 1 + 0.3 * (1 - m2));
+          var g1 = eo(seg(t, T3 + 1.35, T3 + 1.7));
+          if (g1 > 0) {
+            var y0 = 1470, x0 = L + 10, x1 = L + 10 + 760 * g1;
+            x.save(); x.globalAlpha = g1; x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 6; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y0); x.stroke();
+            x.fillStyle = ink; x.beginPath(); x.arc(x0, y0, 16, 0, 6.2832); x.fill(); x.fillStyle = acc; x.beginPath(); x.arc(x1, y0, 22, 0, 6.2832); x.fill(); x.restore();
+          }
+          var st = eb(seg(t, T3 + 1.6, T3 + 1.9));
+          if (st > 0 && edge) { x.save(); x.translate(L + 380, 1620); x.rotate(-0.06); x.scale(st, st); bar(-360, -80, 760, 130, acc, 1);
+            x.font = F(BIG, 96); x.fillStyle = accInk; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(edge).toUpperCase() + " EDGE", 0, -14); x.restore(); }
+          flash(t, T3);
+        } else if (t < T5) {                              // 4. the pick
+          var wp = eo(seg(t, T4, T4 + 0.2));
+          base(t);
+          var pInk = clear ? ink : accInk;
+          if (clear) { var bw = eo(seg(t, T4 + 0.05, T4 + 0.3)); bar(L - 40, 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.12, (MW + 60) * bw, pPick * 0.98, acc, 0.92); }
+          else { x.save(); x.fillStyle = acc; x.beginPath(); x.moveTo(0, 0); x.lineTo((W + H * 0.5 + 60) * wp, 0); x.lineTo((W + H * 0.5 + 60) * wp - H * 0.5, H); x.lineTo(0, H); x.closePath(); x.fill(); x.restore(); }
+          var pk = seg(t, T4 + 0.12, T4 + 0.4), sk2 = shake(t, T4 + 0.35, 18);
+          say("THE PICK", SANS, 52, clear ? acc : accInk, L + sk2[0], 930, eo(seg(t, T4 + 0.05, T4 + 0.25)));
+          if (pick1) say(pick1, BIG, pP1, pInk, L + sk2[0], 930 + pP1 * 0.95 + sk2[1], cl(pk * 2), 1 + 0.6 * (1 - eo(pk)));
+          say(pick2, BIG, pPick, pInk, L + sk2[0], 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.95 + sk2[1], cl(pk * 2), 1 + 0.6 * (1 - eo(pk)));
+          var n = s.stars || 0;
+          for (var q = 0; q < n; q++) { var sp = eb(seg(t, T4 + 0.6 + q * 0.12, T4 + 0.8 + q * 0.12)); if (sp > 0) {
+            x.save(); x.translate(L + 40 + q * 92, pBot + 90); x.scale(sp, sp); x.fillStyle = clear ? acc : accInk; x.beginPath();
+            for (var r = 0; r < 10; r++) { var rr = r % 2 ? 17 : 40, an = -Math.PI / 2 + r * Math.PI / 5; x.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+            x.closePath(); x.fill(); x.restore(); } }
+          if (s.why) {                                    // the why, only if it fits whole above TikTok's caption area
+            x.save(); x.font = F(SANS, 40); var words = String(s.why).split(" "), line = "", lines = [];
+            words.forEach(function (wd) { var tt = line ? line + " " + wd : wd; if (x.measureText(tt).width > MW) { lines.push(line); line = wd; } else line = tt; });
+            if (line) lines.push(line);
+            var y0w = pBot + (n ? 190 : 100);
+            if (y0w + (lines.length - 1) * 54 <= 1620) { x.globalAlpha = eo(seg(t, T4 + 0.9, T4 + 1.2)); x.fillStyle = pInk; lines.forEach(function (ln, li) { x.fillText(ln, L, y0w + li * 54); }); }
+            x.restore(); }
+          flash(t, T4);
+        } else {                                          // 5. the card and the ask
+          base(t);
+          var c5 = eo(seg(t, T5, T5 + 0.4));
+          x.save(); x.globalAlpha = c5; x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 50; x.shadowOffsetY = 20;
+          x.drawImage(card, L + 30, 160 + (1 - c5) * 200, cw, ch); x.restore();
+          var c6 = eo(seg(t, T5 + 0.35, T5 + 0.65));
+          say("Result posted after the game.", SANS, 46, ink, L, 160 + ch + 110, c6);
+          say("Follow so you don't miss it.", SANS, 46, acc, L, 160 + ch + 172, c6);
+          flash(t, T5);
+        }
+      }
+      D = Math.round((T5 + 1.6) * 1000);
+      frame(0);
+      return { cv: cv, frame: frame, D: D };
+    });
+  }
+  window.gtePotdScene = function (spec) {                 // for the social poster: JPEG frames of the video, made on the site itself
+    return potdScene(spec).then(function (sc) {
+      window.gtePotdFrame = function (ms) { sc.frame(ms); return sc.cv.toDataURL(spec.overFootage ? "image/png" : "image/jpeg", 0.9); };
+      return sc.D;
+    });
+  };
   function potdVideo(s, onTick) {
     var types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
     var mime = window.MediaRecorder ? types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] : null;
     if (!mime) return Promise.reject(new Error("This browser can't record video. Try Chrome or Safari."));
-    return potdFonts().then(function () {
-      var card = document.createElement("canvas"); potdDraw(card, s);
-      var bg = card.getContext("2d").getImageData(6, 6, 1, 1).data, bgc = "rgb(" + bg[0] + "," + bg[1] + "," + bg[2] + ")";
-      var acc = POTD_ACC[s.pal] || POTD_ACC.navy, W = 1080, H = 1920, D = 8000;
-      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d");
-      var back = document.createElement("canvas"); back.width = W; back.height = H; var bx = back.getContext("2d");   // the blurred backdrop, drawn once
-      bx.fillStyle = bgc; bx.fillRect(0, 0, W, H);
-      try { bx.filter = "blur(36px) brightness(0.45)"; } catch (e) {}
-      var sc = H / card.height; bx.drawImage(card, (W - card.width * sc) / 2, 0, card.width * sc, H); bx.filter = "none";
-      bx.fillStyle = "rgba(0,0,0,0.35)"; bx.fillRect(0, 0, W, H);
-      var cw = 880, ch = Math.round(cw * card.height / card.width), cx0 = 60, cy0 = 300;   // card clear of TikTok's right-side buttons and bottom caption
-      function ease(t) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3); }
-      function frame(ms) {
-        var t = ms / 1000;
-        x.drawImage(back, 0, 0);
-        x.textAlign = "left"; x.textBaseline = "alphabetic";
-        var a1 = ease(t / 0.6);
-        x.globalAlpha = a1; x.fillStyle = acc; x.font = 'italic 900 78px "Big Shoulders Display", Impact, sans-serif';
-        x.fillText("FREE PLAY OF THE DAY", cx0, 210 - (1 - a1) * 30);
-        x.fillStyle = "#ffffff"; x.font = '700 34px Archivo, Arial, sans-serif'; x.globalAlpha = a1 * 0.85; x.fillText("GainTheEdge · " + (s.date || ""), cx0, 262);
-        var a2 = ease((t - 0.25) / 0.9), z = 0.9 + 0.1 * a2 + 0.03 * Math.max(0, (t - 1.2) / (D / 1000 - 1.2));
-        var w = cw * z, h = ch * z, px = cx0 + (cw - w) / 2, py = cy0 + (ch - h) / 2;
-        x.globalAlpha = a2; x.save(); x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 50; x.shadowOffsetY = 18;
-        x.drawImage(card, px, py, w, h); x.restore();
-        var a3 = ease((t - 2) / 0.8);
-        x.globalAlpha = a3; x.fillStyle = "#ffffff"; x.font = '800 44px Archivo, Arial, sans-serif';
-        x.fillText("Result posted after the game.", cx0, cy0 + ch + 110 - (1 - a3) * 20);
-        x.fillStyle = acc; x.fillText("Follow so you don't miss it.", cx0, cy0 + ch + 168 - (1 - a3) * 20);
-        x.globalAlpha = 1;
-      }
-      frame(0);
+    return potdScene(s).then(function (sc) {
+      var cv = sc.cv, frame = sc.frame, D = sc.D;
       return new Promise(function (res, rej) {
         var st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 8000000 }), parts = [];
         rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
@@ -4314,7 +4423,7 @@
       "</div></div>" +
       '<div class="ps-act"><button type="button" class="btn ghost" data-dl>Download image</button><button type="button" class="btn ghost" data-vid>🎬 TikTok video</button><button type="button" class="btn ghost" data-tt>Copy TikTok caption</button><button type="button" class="btn ghost" data-cp="ig">Copy Instagram caption</button><button type="button" class="btn ghost" data-cp="x">Copy X post</button>' +
       (posted ? '<span class="ps-st ok">✓ Posted ' + esc(new Date(c.posted_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })) + (c.note ? " · " + esc(c.note) : "") + "</span>"
-        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to Instagram, X & Threads") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
+        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to socials") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
       '</div><p class="ps-st" data-st>' + (queued ? "⏳ Queued: it posts within a few minutes" + (c.note ? " (" + esc(c.note) + ")" : "") + "." : "") + "</p></form>", function (m, close) {
       var cv = m.querySelector("canvas"), stars0 = s.stars || rated(x).stars || 0, t;
       function read() {
@@ -4364,7 +4473,7 @@
             chosen_by: AUTH.user.id, chosen_at: new Date().toISOString(), spec: s, caption_ig: ig, caption_x: xp, publish_at: new Date().toISOString(), posted_at: null, note: null }, { onConflict: "day" }).select().maybeSingle().then(function (r) {
             b.disabled = false;
             if (r && r.error) return say("Couldn’t publish: " + esc(r.error.message) + (/column|schema/i.test(r.error.message) ? " (run the Free Play setup SQL in Supabase first)" : ""));
-            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to Instagram, X and Threads");
+            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to your socials");
           }, function (er) { b.disabled = false; say("Couldn’t publish: " + esc((er && er.message) || er)); });
         }
       });
