@@ -1804,3 +1804,12 @@ progress[data-psprog] { width: 160px; vertical-align: middle; accent-color: var(
 @media (prefers-reduced-motion: reduce) { :root[data-palette="nye"] .hero::after, :root[data-palette="nye"] .hm-hero::after { animation: none; } }
 .pop .seg.pal button:last-child:nth-child(odd) { grid-column: 1 / -1; }
 @media (max-width: 760px) { .ps .ps-pal button:last-child:nth-child(odd) { grid-column: 1 / -1; } }
+
+/* Dec 21 2026: NBA setup tracker under a bet */
+.mc .trk { margin: 8px 14px 2px; padding: 8px 11px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); display: grid; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+.mc .trk i { font-style: normal; color: var(--ink-3); margin-right: 6px; }
+.mc .trk b { color: var(--ink); font-weight: 700; font-variant-numeric: tabular-nums; }
+.mc .trk b.up { color: var(--win); } .mc .trk b.down { color: var(--loss); }
+.mc .trk .pc { color: var(--ink-2); font-weight: 500; }
+.mc .trk-g, .mc .trk-r { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.mc .trk-g i { flex-basis: 100%; }
