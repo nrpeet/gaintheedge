@@ -1111,11 +1111,25 @@
       '<div class="chyron"><div class="lbl"><i>PICK</i><span class="pk"><b>' + esc(pickTxt) + "</b>" + goodTo(x, paper) + "</span></div>" + resultChip(x, gr, paper) + "</div>" +
       (x.signal ? signalBlock(x) : sharpLine(x) + pinLine(x)) + anglesLine(x) +
       (function () { var ps = pickSide(x), S = x.away && x.home ? splitsOf(x.away, x.home) : null; var c = ps && S ? splitChip(S, ps.mkt, ps.side) : ""; return c ? '<div class="spl-pick">' + c + '<small>' + esc(splitBooks(S).map(function (x) { return (BOOK[x[0]] || { n: x[0] }).n; }).join(" + ") + " splits" + (S.taken ? " \u00b7 " + S.taken : "")) + "</small></div>" : ""; })() + numberBox(x, paper, true) + plainHtml(x) + histLine(x) +
+      trackHtml(x) +
       '<div class="mc-foot"><span class="fl2">' + foot + '</span><span class="acts2">' + (x.market !== "Teaser" && x.away && x.home && !isNBA() ? '<button type="button" class="sharebtn" data-mu-a="' + esc(x.away) + '" data-mu-h="' + esc(x.home) + '" data-mu-k="' + esc(x.game || "") + '" data-mu-t="' + esc(x.kickoff || "") + '" data-mu-n="' + (x.neutral ? 1 : 0) + '">Matchup</button>' : "") + trackBtn(sportKey() + ":" + x.id) + '<button type="button" class="sharebtn" data-share="' + esc(x.id || "") + '" aria-label="Share this pick as an image">' + SHARE_ICO + "Share</button></span></div>" +
       (function () { var fb = freeBtn(x, rt); return fb ? '<div class="mc-adm"><span>Owner only</span>' + fb + "</div>" : ""; })() +
       "<details><summary>Why this pick</summary><div class=\"why\">" + fbPreview(x) + why + (isFootball() ? historyHtml(historyFor(x.away, x.home)) : "") +
       (x.qb ? '<div class="flag">QB check: ' + esc(x.qb) + "</div>" : "") + (x.edge && !x.plain ? '<div class="edge">' + esc(pretty(x.edge)) + "</div>" : "") +
       "</div></details></article>";
+  }
+  // Dec 21 2026: under an NBA bet, how this kind of bet is doing: the groups it falls in (Back the Sim) and the setup's season
+  // record (every game that fit the rule) next to its live record (real bets only). Recomputed by the board on every run.
+  function trackHtml(x) {
+    var t = x.track; if (!t || !t.season) return "";
+    function wl(r) { var n = (r.w || 0) + (r.l || 0); return n ? r.w + "\u2013" + r.l + ' <span class="pc">' + Math.round(100 * r.w / n) + "%</span>" : "0\u20130"; }
+    var lv = t.live || {}, ln = (lv.w || 0) + (lv.l || 0);
+    var since = lv.since ? new Date(lv.since + "T12:00:00Z").toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }) : "";
+    var g = (t.groups || []).map(function (r) { return "<span>" + esc(r.name) + " <b>" + wl(r) + "</b></span>"; }).join("");
+    return '<div class="trk">' + (g ? '<div class="trk-g"><i>This kind of bet</i>' + g + "</div>" : "") +
+      '<div class="trk-r"><span><i>' + esc(t.setup) + " this season</i><b>" + wl(t.season) + "</b></span>" +
+      "<span><i>Live bets" + (since ? " since " + esc(since) : "") + "</i><b>" + wl(lv) + "</b>" +
+      (ln ? ' <b class="' + (lv.units > 0 ? "up" : lv.units < 0 ? "down" : "") + '">' + signed(lv.units || 0) + "u</b>" : "") + "</span></div></div>";
   }
   // Nov 22 2026: where Pinnacle (the sharp book) sits vs the US books on our side of a college basketball pick
   function sharpLine(x) {
@@ -1798,7 +1812,7 @@
     var TT = [[5, "58.5%+", "1.5u"], [4, "57–58.4%", "1.25u"], [3, "56–56.9%", "1u"], [2, "55–55.9%", "0.75u"], [1, "53.5–54.9%", "0.5u"]];
     var html = '<div class="cards"><div class="panel"><h3>How the stars work</h3>' +
       '<p class="note">The stars here are the stars on our sheet. Each setup is rated by its <b>honest win rate</b>: its backtest record pulled toward 52.4% (the break-even at −110) by how many games it has. A setup that only comes up twice a season still counts; a short record just gets pulled in more, so a 32–16 record (66.7%) is rated like a 55.8% bet, and 269–176 (60.4%) like 58.4%. Teasers are rated as the −110 bet with the same return as a two-leg ticket.' +
-      (state.sport === "nba" ? " NBA setups use the same scale. Tired Traveler, Fade the Sim and Combo watch are bets (Combo watch since Nov 9). Vegas Knows (paper since Nov 12) and Model Knows (paper since Nov 13) are tracked, not bet: Vegas Knows\u2019 favorites won 375-231 (61.9%) outright, but at their usual price (around \u2212230) a bet needs about 70% to pay, so its backtest lost about 11% per bet; Model Knows\u2019 backtest knew final lineups, which a bet placed earlier doesn\u2019t. The four betting-splits setups are paper from Nov 13 too." : "") +
+      (state.sport === "nba" ? " NBA setups use the same scale: the stars come straight from the honest win rate. Every NBA bet is 0.5u until the Jan 15 review (\u201ccapped\u201d = its stars would allow more). Model Knows is rated on its live record, since its backtest knew final lineups. Bets from Dec 21: Tired Traveler, Combo watch, Rest Edge, Hot vs Cold, Back the Sim and Model Knows. Fade the Sim is paper from Dec 21: it bets against our simulator, and the simulator\u2019s own side has been winning this season. Vegas Knows stays paper: its favorites usually win, but at around \u2212230 its backtest lost about 11% per bet. The four betting-splits setups are paper and only run on days splits are posted. When setups pick opposite sides of a game, there\u2019s no bet on that game; any setup that falls 4u below its starting point goes back to paper." : "") +
       (nfl ? " A setup goes on the NFL card when its honest rate is <b>54% or better</b>. There are no paper bets: everything listed here is bet. Setups new this season bet 0.5u until they have a live season behind them." : "") + "</p>" +
       '<div class="how">' + TT.map(function (t) { return "<div>" + starsHtml(t[0]) + "<b>" + t[1] + "</b><small>honest rate · " + t[2] + "</small></div>"; }).join("") + "</div></div>" +
       '<div class="panel"><h3>Every setup, by historical win rate</h3><div class="scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table class="tt sr-t"><thead><tr><th class="ra">#</th><th>Setup</th><th>Stars</th><th class="ra">Win rate</th><th class="ra">Record</th><th class="ra">Honest rate</th><th class="ra">Stake</th></tr></thead><tbody>' +
@@ -2148,7 +2162,7 @@
     if (s && s.status === "final" && v.line != null) { var c = (home ? +s.home - +s.away : +s.away - +s.home) + v.line; res = c > 0 ? '<span class="res W">\u2713 Won</span>' : c < 0 ? '<span class="res L">\u2717 Lost</span>' : '<span class="res P">Push</span>'; }
     var other = home ? g.away_abbr : g.home_abbr;
     var nums = (v.sim != null ? "Our simulator likes " + other + " by " + Math.abs(v.sim).toFixed(1) + " vs the line" : "") + (v.mm != null ? "; the morning market model has " + v.team + " by " + Math.abs(v.mm).toFixed(1) : "");
-    return '<div class="pickbar fs" title="' + esc(v.backtest || "") + '"><div><span class="stars">' + "\u2605".repeat(v.stars || 1) + '</span><b>' + esc(v.name) + "</b><i>Bet " + esc(v.pick) + " \u00b7 " + (v.stake || 0.5) + "u \u00b7 bet near tip</i>" +
+    return '<div class="pickbar fs" title="' + esc(v.backtest || "") + '"><div><span class="stars">' + "\u2605".repeat(v.stars || 1) + '</span><b>' + esc(v.name) + "</b><i>" + (v.paper || !(+v.stake > 0) ? "Paper (tracked, not bet): " + esc(v.pick) : "Bet " + esc(v.pick) + " \u00b7 " + (v.stake || 0.5) + "u \u00b7 bet near tip") + "</i>" +
       (nums ? "<small>" + esc(nums) + "</small>" : "") + "<small>" + esc(v.why || "") + "</small></div>" + res + "</div>";
   }
   // Line Held / Follow the Move (Nov 11 2026): betting-splits setups, live 0.5u test bets; their backtest record shows under every pick
@@ -2156,7 +2170,7 @@
     var v = g[key]; if (!v) return "";
     var s = nbaScore(g), res = "", home = v.team === g.home_abbr;
     if (s && s.status === "final" && v.line != null) { var c = key === "ft" ? (+s.home + +s.away) - v.line : (home ? +s.home - +s.away : +s.away - +s.home) + v.line; res = c > 0 ? '<span class="res W">\u2713 Won</span>' : c < 0 ? '<span class="res L">\u2717 Lost</span>' : '<span class="res P">Push</span>'; }
-    return '<div class="pickbar fs" title="' + esc(v.backtest || "") + '"><div><span class="stars">' + "\u2605".repeat(v.stars || 1) + '</span><b>' + esc(v.name) + "</b><i>" + (v.paper || !(+v.stake > 0) ? "Paper (tracked, not bet): " + esc(v.pick) : "Bet " + esc(v.pick) + " \u00b7 " + v.stake + "u \u00b7 live test") + "</i>" +
+    return '<div class="pickbar fs" title="' + esc(v.backtest || "") + '"><div><span class="stars">' + "\u2605".repeat(v.stars || 1) + '</span><b>' + esc(v.name) + "</b><i>" + (v.paper || !(+v.stake > 0) ? "Paper (tracked, not bet): " + esc(v.pick) : "Bet " + esc(v.pick) + " \u00b7 " + v.stake + "u" + (/^(lh|fm|rm|ft)$/.test(key) ? " \u00b7 live test" : "")) + "</i>" +
       (v.note ? "<small>" + esc(v.note) + "</small>" : "") + "<small>" + esc(v.why || "") + "</small>" +
       '<small class="sp-rec"><b>Backtest record: ' + esc(v.record || "") + ".</b> " + esc(v.backtest || "") + "</small></div>" + res + "</div>";
   }
@@ -2181,7 +2195,7 @@
     var dS = g.mkt_spread == null || g.our_spread == null ? null : r2(g.mkt_spread - g.our_spread), dT = g.mkt_total == null || g.our_total == null ? null : r2(g.our_total - g.mkt_total);
     var picks = [], papers = [];
     var pk = function (t) { return String(t || "").replace(/(\d+\.\d)\d+/g, function (m) { return (Math.round(parseFloat(m) * 2) / 2).toString(); }); };   // Over 225.724 -> Over 225.5
-    [["angle", "\u2605"], ["mk", "\u25c6"], ["fs", "\u2605"], ["lh", "\u2605"], ["fm", "\u2605"], ["rm", "\u2605"], ["ft", "\u2605"], ["vk", "\u26a0"], ["combo", "\u25ce"]].forEach(function (k) {
+    [["angle", "\u2605"], ["mk", "\u25c6"], ["fs", "\u2605"], ["lh", "\u2605"], ["fm", "\u2605"], ["rm", "\u2605"], ["ft", "\u2605"], ["vk", "\u26a0"], ["combo", "\u25ce"], ["bs", "\u2605"], ["hc", "\u2605"], ["re", "\u2605"]].forEach(function (k) {
       var v = g[k[0]]; if (!v || !v.pick) return;
       if (v.paper || v.stake === 0) { papers.push(k[1] + " " + (v.name || "") + " (paper): " + pk(v.pick)); return; }
       picks.push('<button type="button" class="sg-pick" data-nbapicks="1" title="' + esc(v.name || "") + '">' + k[1] + " " + esc(pk(v.pick)) + "</button>");
@@ -2216,13 +2230,17 @@
     function pick(list) { for (var i = 0; i < list.length; i++) if (!used[list[i].id]) return list[i]; return null; }
     function add(g, kicker, text) { if (!g || out.length >= 3) return; used[g.id] = 1; out.push({ g: g, k: kicker, t: text }); }
     var tt = pick(games.filter(function (g) { return g.angle; }));
-    if (tt) add(tt, "\u2605 " + tt.angle.name, "Bet " + tt.angle.pick + ": " + tt.away + " are on a back-to-back after crossing a time zone.");
+    if (tt) add(tt, "\u2605".repeat(tt.angle.stars || 1) + " " + tt.angle.name, "Bet " + tt.angle.pick + ": " + tt.away + " are on a back-to-back after crossing a time zone.");
     var cw = pick(games.filter(function (g) { return g.combo; }).sort(function (a, b) { return (b.combo.p || 0) - (a.combo.p || 0); }));
     if (cw) add(cw, "\u25ce Combo watch \u00b7 0.5u", "Our combined model\u2019s strongest lean tonight: " + cw.combo.pick + (cw.combo.p != null ? " (" + Math.round(cw.combo.p * 100) + "% to cover)" : "") + ". A 0.5u bet.");
     var mg = pick(games.filter(function (g) { return g.mk; }));
-    if (mg && !mg.mk.paper) add(mg, "\u25c6 Model Knows \u00b7 " + mg.mk.stake + "u", "We pick " + mg.mk.team + " to win; Vegas picks the other side. When we\u2019re this sure (2+ pts), our side has usually been right. 1u on the moneyline; check the price near tip.");
-    var fg = pick(games.filter(function (g) { return g.fs; }));
-    if (fg) add(fg, "\u2605 Fade the Sim \u00b7 0.5u", "Bet " + fg.fs.pick + ": our simulator likes the other side, but the morning market model disagrees. In the backtest, betting against the simulator here won 54%.");
+    if (mg && !mg.mk.paper) add(mg, "\u25c6 Model Knows \u00b7 " + mg.mk.stake + "u", "We pick " + mg.mk.team + " to win; Vegas picks the other side. When we\u2019re this sure (2+ pts), our side has usually been right. " + mg.mk.stake + "u on the moneyline; check the price near tip.");
+    var bsg = pick(games.filter(function (g) { return g.bs && !g.bs.paper; }).sort(function (a, b) { return (b.bs.stars || 0) - (a.bs.stars || 0); }));
+    if (bsg) add(bsg, "\u2605".repeat(bsg.bs.stars || 1) + " Back the Sim \u00b7 " + bsg.bs.stake + "u", "Bet " + bsg.bs.pick + ": " + (bsg.bs.note || "our simulator is 2+ points off the line") + ". This season the sim\u2019s side won 67\u201333 in these spots.");
+    var hcg = pick(games.filter(function (g) { return g.hc && !g.hc.paper; }));
+    if (hcg) add(hcg, "\u2605\u2605 Hot vs Cold \u00b7 " + hcg.hc.stake + "u", "Bet " + hcg.hc.pick + ": " + (hcg.hc.note || "the hot team against the cold one") + ".");
+    var reg = pick(games.filter(function (g) { return g.re && !g.re.paper; }));
+    if (reg) add(reg, "\u2605\u2605\u2605 Rest Edge \u00b7 " + reg.re.stake + "u", "Bet " + reg.re.pick + ": " + (reg.re.note || "the home team is much more rested") + ".");
     var vg = pick(games.filter(function (g) { return g.vk; }));
     if (vg) add(vg, "\u26a0 Vegas Knows \u00b7 " + (vg.vk.paper || !vg.vk.stake ? "paper" : vg.vk.stake + "u"), "We have it close; Vegas has " + vg.vk.team + " as a clear favorite. They usually win (62% in our backtest), but at these prices the backtest lost money, so " + (vg.vk.paper || !vg.vk.stake ? "it\u2019s tracked on paper, not bet." : "this is a live test."));
     var bg = pick(games.filter(function (g) { return g.spread_gap != null && Math.abs(g.spread_gap) >= 2; }).sort(function (a, b) { return Math.abs(b.spread_gap) - Math.abs(a.spread_gap); }));
@@ -2284,13 +2302,18 @@
       if (g.ft) out.push({ g: g, k: "ft", rank: 1.9, bar: spBar(g, "ft") });
       if (g.vk) out.push({ g: g, k: "vk", rank: 2, bar: vkBar(g) });
       if (g.combo) out.push({ g: g, k: "cw", rank: 3, bar: comboBar(g) });
+      if (g.bs) out.push({ g: g, k: "bs", rank: 0.5, bar: spBar(g, "bs") });
+      if (g.hc) out.push({ g: g, k: "hc", rank: 0.6, bar: spBar(g, "hc") });
+      if (g.re) out.push({ g: g, k: "re", rank: 0.7, bar: spBar(g, "re") });
     });
     return out.sort(function (a, b) { return a.rank - b.rank || (a.g.tip < b.g.tip ? -1 : 1); });
   }
   function renderNbaPicks(el) {
     var d = state.data || {}, s = ((d.tracking || {}).summary) || {};
-    var SET = [["tt", "\u2605 Tired Traveler", "bet \u00b7 0.5u", s.tired], ["mk", "\u25c6 Model Knows", "paper from Nov 13 \u00b7 moneyline", s.mk_real || s.mk],
-               ["fs", "\u2605 Fade the Sim", "bet \u00b7 0.5u spread", s.fs],
+    var SET = [["tt", "\u2605 Tired Traveler", "bet \u00b7 0.5u", s.tired], ["mk", "\u25c6 Model Knows", "bet \u00b7 0.5u moneyline (paper Nov 13\u2013Dec 20)", s.mk_real || s.mk],
+               ["bs", "\u2605\u2605\u2605\u2605 Back the Sim", "bet \u00b7 0.5u spread, from Dec 21", s.bs_real || s.bs], ["hc", "\u2605\u2605 Hot vs Cold", "bet \u00b7 0.5u spread, from Dec 21", s.hc_real || s.hc],
+               ["re", "\u2605\u2605\u2605 Rest Edge", "bet \u00b7 0.5u spread, from Dec 21", s.re_real || s.re],
+               ["fs", "Fade the Sim", "paper from Dec 21 \u00b7 spread", s.fs],
                ["lh", "\u2605 Line Held", "paper from Nov 13 \u00b7 spread", s.lh], ["fm", "\u2605 Follow the Move", "paper from Nov 13 \u00b7 spread", s.fm],
                ["rm", "\u2605 Reverse Line Move", "paper from Nov 13 \u00b7 spread", s.rm], ["ft", "\u2605 Falling Total Over", "paper from Nov 13 \u00b7 total", s.ft],
                ["vk", "\u26a0 Vegas Knows", "paper since Nov 12 \u00b7 moneyline", s.vk_real || s.vk], ["cw", "\u25ce Combo watch", "bet \u00b7 0.5u spread", s.combo_real || s.combo]];
@@ -3823,7 +3846,10 @@
         (s.tired && s.tired.clv && s.tired.clv.n ? '<div class="lrow"><div>Tired Traveler vs the closing line<small>' + s.tired.clv.n + ' picks · last line before tip</small></div><div class="tnum">' + s.tired.clv.beat + " of " + s.tired.clv.n + ' better</div><div class="tnum ' + (s.tired.clv.avg > 0 ? "up" : s.tired.clv.avg < 0 ? "down" : "") + '">' + clvTxt(s.tired.clv.avg) + " pts</div></div>" : "") +
         sig("\u25ce Combo watch: the combined model\u2019s most confident 5% of games (0.5u bet from Nov 9; 1u on paper before)", s.combo) +
         (s.combo && s.combo.clv && s.combo.clv.n ? '<div class="lrow"><div>Combo watch vs the closing line<small>' + s.combo.clv.n + ' picks · last line before tip</small></div><div class="tnum">' + s.combo.clv.beat + " of " + s.combo.clv.n + ' better</div><div class="tnum ' + (s.combo.clv.avg > 0 ? "up" : s.combo.clv.avg < 0 ? "down" : "") + '">' + clvTxt(s.combo.clv.avg) + " pts</div></div>" : "") +
-        sig("\u2605 Fade the Sim: the simulator 2+ one way, the morning market model 0.5+ the other; bet against the simulator (0.5u at \u2212110, from Nov 9)", s.fs) +
+        sig("\u2605\u2605\u2605\u2605 Back the Sim: our simulator 2+ off the line; its side a home underdog, a 6+ point underdog, or a line under 3; bet the simulator\u2019s side (0.5u at \u2212110, from Dec 21)", s.bs) +
+        sig("\u2605\u2605 Hot vs Cold: last 3 games +12 a game vs \u221212 a game; bet the hot team (0.5u at \u2212110, from Dec 21)", s.hc) +
+        sig("\u2605\u2605\u2605 Rest Edge: the home team has 2+ more days off than the visitor (0.5u at \u2212110, from Dec 21)", s.re) +
+        sig("Fade the Sim: the simulator 2+ one way, the morning market model 0.5+ the other; bet against the simulator (0.5u Nov 9\u2013Dec 20; paper from Dec 21)", s.fs) +
         sig("\u25c6 Model Knows: we and Vegas pick different winners, ours by 2+; our team\u2019s moneyline before tip (a bet Nov 9\u201312; paper before and from Nov 13: its backtest knew final lineups)", s.mk) +
         sig("\u2605 Line Held: our number 3+ off, 60%+ of DraftKings tickets on the other side, the line didn\u2019t move toward them (paper from Nov 13, tracked not bet; a 0.5u live test Nov 11\u201312; backtest 20\u201315)", s.lh) +
         sig("\u2605 Follow the Move: 60%+ of DraftKings tickets on a side and the line moved 1+ toward it (paper from Nov 13, tracked not bet; a 0.5u live test Nov 11\u201312; backtest 115\u201387)", s.fm) +
@@ -3834,7 +3860,7 @@
         : '<p class="note">Nothing graded yet. The first games grade the morning after they’re played.</p>') + "</div>" +
       ((t.picks || []).length ? '<div class="panel"><h3>Tracked picks</h3><p class="note">The line when we flagged it, where it closed, and the result. “vs close” = points our number beat the close by (+ is good): the earliest sign an edge is real.</p><div class="scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><thead><tr><th>Date</th><th>Game</th><th>Bet</th><th class="ra">Closed</th><th class="ra">vs close</th><th>Result</th><th class="ra">Units</th></tr></thead><tbody>' +
         t.picks.map(function (p) {
-          return "<tr><td>" + esc(nbaDay(p.date)) + "</td><td>" + esc(p.game) + "</td><td><b>" + esc(pretty(p.pick)) + "</b>" + (p.angle ? '<span class="pk-ang">' + esc(p.angle === "Tired Traveler" ? "\u2605 " + p.angle : (p.angle === "Vegas Knows" ? "\u26a0 " : p.angle === "Model Knows" ? "\u25c6 " : (p.angle === "Fade the Sim" || p.angle === "Line Held" || p.angle === "Follow the Move" || p.angle === "Falling Total Over" || p.angle === "Reverse Line Move") ? "\u2605 " : "\u25ce ") + p.angle + (p.paper ? " \u00b7 paper" : "")) + "</span>" : "") + '</td><td class="ra">' + (p.close == null ? "" : lineTxt(p.close)) + '</td><td class="ra ' + (p.clv > 0 ? "up" : p.clv < 0 ? "down" : "") + '">' + (p.clv == null ? "" : clvTxt(p.clv)) + "</td><td>" +
+          return "<tr><td>" + esc(nbaDay(p.date)) + "</td><td>" + esc(p.game) + "</td><td><b>" + esc(pretty(p.pick)) + "</b>" + (p.angle ? '<span class="pk-ang">' + esc(p.angle === "Tired Traveler" ? "\u2605 " + p.angle : (p.angle === "Vegas Knows" ? "\u26a0 " : p.angle === "Model Knows" ? "\u25c6 " : (p.angle === "Fade the Sim" || p.angle === "Line Held" || p.angle === "Follow the Move" || p.angle === "Falling Total Over" || p.angle === "Reverse Line Move" || p.angle === "Back the Sim" || p.angle === "Hot vs Cold" || p.angle === "Rest Edge") ? "\u2605 " : "\u25ce ") + p.angle + (p.paper ? " \u00b7 paper" : "")) + "</span>" : "") + '</td><td class="ra">' + (p.close == null ? "" : lineTxt(p.close)) + '</td><td class="ra ' + (p.clv > 0 ? "up" : p.clv < 0 ? "down" : "") + '">' + (p.clv == null ? "" : clvTxt(p.clv)) + "</td><td>" +
             (p.result ? '<span class="pill ' + esc(p.result) + '">' + (p.result === "W" ? "Won" : p.result === "L" ? "Lost" : "Push") + "</span>" : '<span class="pill">Open</span>') + '</td><td class="ra ' + (p.units > 0 ? "up" : p.units < 0 ? "down" : "") + '">' + (p.units == null ? "" : signed(p.units)) + "</td></tr>";
         }).join("") + "</tbody></table></div></div>" : "") +
       (rec.length ? '<div class="panel span2"><h3>Recent games</h3><div class="scroll" tabindex="0" role="region" aria-label="Table, scrolls sideways"><table><thead><tr><th>Date</th><th>Game</th><th class="ra">Ours</th><th class="ra">Market</th><th class="ra">Final</th><th>Closer</th></tr></thead><tbody>' +
@@ -3843,7 +3869,7 @@
           return "<tr><td>" + esc(nbaDay(r.date)) + "</td><td>" + esc(r.game) + '</td><td class="ra">' + (r.ours > 0 ? "+" : "") + r.ours + '</td><td class="ra">' + (r.mkt == null ? "—" : (r.mkt > 0 ? "+" : "") + r.mkt) + '</td><td class="ra">' + esc(r.final) + "</td><td>" +
             (m == null ? "" : '<span class="pill ' + (o < m ? "W" : o > m ? "L" : "") + '">' + (o < m ? "Ours" : o > m ? "Market" : "Even") + "</span>") + "</td></tr>";
         }).join("") + '</tbody></table></div><p class="note">Spreads are the home team’s number (− = home favored). Final is away–home.</p></div>' : "") +
-      (s.games ? '<div class="span2">' + reviewPanel([["Tired Traveler", s.tired], ["Combo watch", s.combo], ["Fade the Sim", s.fs], ["Line Held", s.lh], ["Follow the Move", s.fm], ["Reverse Line Move", s.rm], ["Falling Total Over", s.ft, "total: + = our total was lower than the close"], ["Vegas Knows", s.vk, "moneyline bet; measured on the spread"], ["Model Knows", s.mk, "moneyline: win-chance points"]].map(function (x) {
+      (s.games ? '<div class="span2">' + reviewPanel([["Tired Traveler", s.tired], ["Combo watch", s.combo], ["Back the Sim", s.bs], ["Hot vs Cold", s.hc], ["Rest Edge", s.re], ["Fade the Sim", s.fs], ["Line Held", s.lh], ["Follow the Move", s.fm], ["Reverse Line Move", s.rm], ["Falling Total Over", s.ft, "total: + = our total was lower than the close"], ["Vegas Knows", s.vk, "moneyline bet; measured on the spread"], ["Model Knows", s.mk, "moneyline: win-chance points"]].map(function (x) {
         var c = x[1] && x[1].clv; return { name: x[0], n: c ? c.n || 0 : 0, avg: c && c.avg != null ? c.avg : 0, beat: c ? c.beat || 0 : 0, unit: c && c.unit, note: x[2] || "" };
       })) + "</div>" : "") + "</div>";
   }
@@ -4243,41 +4269,150 @@
       (s.why ? s.why + "\n\n" : "") + "Our model's read, graded in public, win or lose. Follow to see how it lands. 21+ · for entertainment.\n\n" +
       ["#GainTheEdge", "#FreePlay", tag(s.sport), tag(s.away), tag(s.home), "#sportsanalytics"].join(" ");
   }
+  // Dec 16 2026 (v2): the Free Play video as kinetic type, 9 seconds, 1080 x 1920: a hook, the matchup, the market's number
+  // against ours, the pick, then the card. Real numbers only (from the image's tiles); TikTok's buttons and caption area
+  // (right edge, bottom 320 px) stay clear. frame(ms) draws that moment on the returned canvas.
+  var POTD_BG = { navy: "#0b1220", charcoal: "#121212", gold: "#0a0a0a", xmas: "#08150f", nye: "#08071a" };
+  function potdScene(s) {
+    return potdFonts().then(function () {
+      var card = document.createElement("canvas"); potdDraw(card, s);
+      var W = 1080, H = 1920, D = 9000, L = 90, MW = 840;
+      var acc = POTD_ACC[s.pal] || POTD_ACC.navy, bg = POTD_BG[s.pal] || POTD_BG.navy, ink = "#ffffff";
+      var accInk = /gold|nye/.test(s.pal) ? "#15100a" : "#ffffff";
+      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d");
+      var clear = !!s.overFootage;                         // Dec 16 2026: drawn over Higgsfield footage: no backdrop, just a shade for legibility
+      var BIG = 'italic 900 %px "Big Shoulders Display", Impact, sans-serif', SANS = '800 %px Archivo, Arial, sans-serif';
+      function F(f, px) { return f.replace("%", px); }
+      function cl(v) { return Math.max(0, Math.min(1, v)); }
+      function seg(t, a, b) { return cl((t - a) / (b - a)); }
+      function eo(v) { return 1 - Math.pow(1 - v, 3); }
+      function eb(v) { var c = 1.70158; return 1 + (c + 1) * Math.pow(v - 1, 3) + c * Math.pow(v - 1, 2); }
+      function fit(str, f, px, mw) { x.font = F(f, px); while (px > 40 && x.measureText(str).width > mw) { px -= 4; x.font = F(f, px); } return px; }
+      function say(str, f, px, col, X, Y, a, sc) {
+        if (a <= 0) return;
+        if (clear && sc && sc > 1.03) {                   // over footage: a short motion trail while it slams in
+          for (var gh = 3; gh >= 1; gh--) { x.save(); x.globalAlpha = a * 0.12 * (4 - gh); x.translate(X, Y); var gs = sc + (sc - 1) * gh * 0.6; x.scale(gs, gs);
+            x.font = F(f, px); x.fillStyle = col; x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillText(str, 0, 0); x.restore(); }
+        }
+        x.save(); x.globalAlpha = a; x.translate(X, Y); if (sc && sc !== 1) x.scale(sc, sc);
+        if (clear) { x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 24; x.shadowOffsetY = 6; }
+        x.font = F(f, px); x.fillStyle = col; x.textBaseline = "alphabetic"; x.textAlign = "left"; x.fillText(str, 0, 0); x.restore();
+      }
+      var tl = s.tiles || [], tv = function (re) { var t = tl.filter(function (z) { return re.test(z[0]); })[0]; return t && t[1] && t[1] !== "—" ? t[1] : ""; };
+      var mkt = tv(/MARKET|LINE NOW|BOOK/i), ours = tv(/OUR/i), edge = tv(/EDGE/i);
+      var num = function (v) { var m = /([+−-]?\d+(\.\d+)?)\s*$/.exec(String(v).replace("−", "-")); return m ? parseFloat(m[1]) : null; };
+      var tag = function (v) { return String(v).replace(/\s*[+−-]?\d+(\.\d+)?\s*$/, ""); };
+      var hasGap = mkt && ours && num(mkt) != null && num(ours) != null;
+      var away = String(s.away || "").toUpperCase(), home = String(s.home || "").toUpperCase(), pick = String(s.pick || "").toUpperCase();
+      var pAway = fit(away, BIG, 190, MW), pHome = fit(home, BIG, 190, MW), pPick = fit(pick, BIG, 260, MW);
+      var pm = /^(.*?)\s+([+−-]?\d+(\.\d+)?|ML|OVER.*|UNDER.*)$/i.exec(pick), pick1 = "", pick2 = pick;   // a long pick goes on two lines
+      if (pPick < 170 && pm) { pick1 = pm[1]; pick2 = pm[2]; pPick = fit(pick2, BIG, 300, MW); }
+      var pP1 = pick1 ? fit(pick1, BIG, 150, MW) : 0, pBot = 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.95;
+      var pMk = Math.min(fit(String(mkt).toUpperCase(), BIG, 200, MW), fit(String(ours).toUpperCase(), BIG, 200, MW));
+      var stripes = document.createElement("canvas"); stripes.width = W; stripes.height = H;   // the moving texture, drawn once
+      var sx = stripes.getContext("2d"); sx.strokeStyle = acc; sx.globalAlpha = 0.07; sx.lineWidth = 26;
+      for (var k = -H; k < W + H; k += 120) { sx.beginPath(); sx.moveTo(k, 0); sx.lineTo(k - H * 0.55, H); sx.stroke(); }
+      var cw = 780, ch = Math.round(cw * card.height / card.width);
+      function base(t, col) {
+        if (clear) { x.clearRect(0, 0, W, H); var sh = x.createLinearGradient(0, 0, W, 0); sh.addColorStop(0, "rgba(0,0,0,0.55)"); sh.addColorStop(1, "rgba(0,0,0,0.15)"); x.fillStyle = sh; x.fillRect(0, 0, W, H); var sv = x.createLinearGradient(0, H * 0.45, 0, H); sv.addColorStop(0, "rgba(0,0,0,0)"); sv.addColorStop(1, "rgba(0,0,0,0.6)"); x.fillStyle = sv; x.fillRect(0, 0, W, H); return; }
+        x.fillStyle = col || bg; x.fillRect(0, 0, W, H);
+        x.save(); x.translate(-((t * 40) % 120), 0); x.drawImage(stripes, 0, 0); x.restore();
+        var g = x.createRadialGradient(W / 2, H * 0.45, 200, W / 2, H * 0.45, H * 0.8); g.addColorStop(0, "rgba(0,0,0,0)"); g.addColorStop(1, "rgba(0,0,0,0.55)");
+        x.fillStyle = g; x.fillRect(0, 0, W, H);
+      }
+      function flash(t, at) { var a = 1 - seg(t, at, at + 0.18); if (t >= at && a > 0) { x.fillStyle = "rgba(255,255,255," + ((clear ? 0.3 : 0.55) * a) + ")"; x.fillRect(0, 0, W, H); } }
+      function shake(t, at, amp) { var q = seg(t, at, at + 0.3); if (q <= 0 || q >= 1) return [0, 0]; var d = amp * (1 - q); return [Math.sin(t * 90) * d, Math.cos(t * 70) * d]; }
+      function bar(X, Y, w, h, col, a) { x.save(); x.globalAlpha = a; x.fillStyle = col; x.beginPath(); x.moveTo(X + 24, Y); x.lineTo(X + w, Y); x.lineTo(X + w - 24, Y + h); x.lineTo(X, Y + h); x.closePath(); x.fill(); x.restore(); }
+      var T2 = 1.4, T3 = 3.1, T4 = hasGap ? 5.5 : 3.1, T5 = T4 + 2.0;
+      function frame(ms) {
+        var t = ms / 1000;
+        if (t < T2) {                                     // 1. the hook
+          base(t);
+          bar(L - 30, 700, eo(seg(t, 0.45, 0.8)) * 980, 300, acc, 0.9);
+          var sk = shake(t, 0.5, 14), w = [["FREE", 300, 0.0], ["PLAY", 300, 0.14], ["OF THE DAY", 150, 0.3]];
+          w.forEach(function (z, n) { var q = seg(t, z[2], z[2] + 0.22); say(z[0], BIG, z[1], ink, L + sk[0], [620, 900, 1060][n] + sk[1], q, 1 + 0.5 * (1 - eo(q))); });
+          say("GainTheEdge · " + (s.date || ""), SANS, 40, acc, L, 1160, eo(seg(t, 0.55, 0.8)));
+        } else if (t < T3) {                              // 2. the matchup
+          base(t);
+          var a1 = eo(seg(t, T2, T2 + 0.35)), a2 = eo(seg(t, T2 + 0.15, T2 + 0.5));
+          say("AWAY", SANS, 38, acc, L, 520, a1);
+          say(away, BIG, pAway, ink, L - (1 - a1) * 900, 520 + pAway * 0.92, 1);
+          var pa = eb(seg(t, T2 + 0.25, T2 + 0.5));
+          x.save(); x.globalAlpha = cl(pa); x.translate(L + 70, 930); x.scale(pa, pa); x.fillStyle = acc; x.beginPath(); x.arc(0, 0, 70, 0, 6.2832); x.fill();
+          x.font = F(BIG, 90); x.fillStyle = accInk; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText("@", 0, 4); x.restore();
+          say("HOME", SANS, 38, acc, L, 1100, a2);
+          say(home, BIG, pHome, ink, L + (1 - a2) * 900, 1100 + pHome * 0.92, 1);
+          say(String(s.tip || "").toUpperCase(), SANS, 40, "rgba(255,255,255,.75)", L, 1460, eo(seg(t, T2 + 0.6, T2 + 0.9)));
+          flash(t, T2);
+        } else if (t < T4) {                              // 3. their number vs ours
+          base(t);
+          var m1 = eo(seg(t, T3, T3 + 0.25)), m2 = eo(seg(t, T3 + 0.6, T3 + 0.85)), cnt = eo(seg(t, T3 + 0.7, T3 + 1.3));
+          say("THE MARKET SAYS", SANS, 44, "rgba(255,255,255,.7)", L, 740, m1);
+          say(String(mkt).toUpperCase(), BIG, pMk, ink, L, 940, m1, 1 + 0.3 * (1 - m1));
+          var a = num(mkt), b = num(ours), v = a + (b - a) * cnt, sg = v > 0 ? "+" : v < 0 ? "−" : "";
+          say("OUR MODEL SAYS", SANS, 44, acc, L, 1120, m2);
+          say((tag(ours) + " " + sg + Math.abs(v).toFixed(1)).toUpperCase(), BIG, pMk, acc, L, 1320, m2, 1 + 0.3 * (1 - m2));
+          var g1 = eo(seg(t, T3 + 1.35, T3 + 1.7));
+          if (g1 > 0) {
+            var y0 = 1470, x0 = L + 10, x1 = L + 10 + 760 * g1;
+            x.save(); x.globalAlpha = g1; x.strokeStyle = "rgba(255,255,255,.35)"; x.lineWidth = 6; x.beginPath(); x.moveTo(x0, y0); x.lineTo(x1, y0); x.stroke();
+            x.fillStyle = ink; x.beginPath(); x.arc(x0, y0, 16, 0, 6.2832); x.fill(); x.fillStyle = acc; x.beginPath(); x.arc(x1, y0, 22, 0, 6.2832); x.fill(); x.restore();
+          }
+          var st = eb(seg(t, T3 + 1.6, T3 + 1.9));
+          if (st > 0 && edge) { x.save(); x.translate(L + 380, 1620); x.rotate(-0.06); x.scale(st, st); bar(-360, -80, 760, 130, acc, 1);
+            x.font = F(BIG, 96); x.fillStyle = accInk; x.textAlign = "center"; x.textBaseline = "middle"; x.fillText(String(edge).toUpperCase() + " EDGE", 0, -14); x.restore(); }
+          flash(t, T3);
+        } else if (t < T5) {                              // 4. the pick
+          var wp = eo(seg(t, T4, T4 + 0.2));
+          base(t);
+          var pInk = clear ? ink : accInk;
+          if (clear) { var bw = eo(seg(t, T4 + 0.05, T4 + 0.3)); bar(L - 40, 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.12, (MW + 60) * bw, pPick * 0.98, acc, 0.92); }
+          else { x.save(); x.fillStyle = acc; x.beginPath(); x.moveTo(0, 0); x.lineTo((W + H * 0.5 + 60) * wp, 0); x.lineTo((W + H * 0.5 + 60) * wp - H * 0.5, H); x.lineTo(0, H); x.closePath(); x.fill(); x.restore(); }
+          var pk = seg(t, T4 + 0.12, T4 + 0.4), sk2 = shake(t, T4 + 0.35, 18);
+          say("THE PICK", SANS, 52, clear ? acc : accInk, L + sk2[0], 930, eo(seg(t, T4 + 0.05, T4 + 0.25)));
+          if (pick1) say(pick1, BIG, pP1, pInk, L + sk2[0], 930 + pP1 * 0.95 + sk2[1], cl(pk * 2), 1 + 0.6 * (1 - eo(pk)));
+          say(pick2, BIG, pPick, pInk, L + sk2[0], 930 + (pick1 ? pP1 * 0.95 + 10 : 0) + pPick * 0.95 + sk2[1], cl(pk * 2), 1 + 0.6 * (1 - eo(pk)));
+          var n = s.stars || 0;
+          for (var q = 0; q < n; q++) { var sp = eb(seg(t, T4 + 0.6 + q * 0.12, T4 + 0.8 + q * 0.12)); if (sp > 0) {
+            x.save(); x.translate(L + 40 + q * 92, pBot + 90); x.scale(sp, sp); x.fillStyle = clear ? acc : accInk; x.beginPath();
+            for (var r = 0; r < 10; r++) { var rr = r % 2 ? 17 : 40, an = -Math.PI / 2 + r * Math.PI / 5; x.lineTo(Math.cos(an) * rr, Math.sin(an) * rr); }
+            x.closePath(); x.fill(); x.restore(); } }
+          if (s.why) {                                    // the why, only if it fits whole above TikTok's caption area
+            x.save(); x.font = F(SANS, 40); var words = String(s.why).split(" "), line = "", lines = [];
+            words.forEach(function (wd) { var tt = line ? line + " " + wd : wd; if (x.measureText(tt).width > MW) { lines.push(line); line = wd; } else line = tt; });
+            if (line) lines.push(line);
+            var y0w = pBot + (n ? 190 : 100);
+            if (y0w + (lines.length - 1) * 54 <= 1620) { x.globalAlpha = eo(seg(t, T4 + 0.9, T4 + 1.2)); x.fillStyle = pInk; lines.forEach(function (ln, li) { x.fillText(ln, L, y0w + li * 54); }); }
+            x.restore(); }
+          flash(t, T4);
+        } else {                                          // 5. the card and the ask
+          base(t);
+          var c5 = eo(seg(t, T5, T5 + 0.4));
+          x.save(); x.globalAlpha = c5; x.shadowColor = "rgba(0,0,0,.6)"; x.shadowBlur = 50; x.shadowOffsetY = 20;
+          x.drawImage(card, L + 30, 160 + (1 - c5) * 200, cw, ch); x.restore();
+          var c6 = eo(seg(t, T5 + 0.35, T5 + 0.65));
+          say("Result posted after the game.", SANS, 46, ink, L, 160 + ch + 110, c6);
+          say("Follow so you don't miss it.", SANS, 46, acc, L, 160 + ch + 172, c6);
+          flash(t, T5);
+        }
+      }
+      D = Math.round((T5 + 1.6) * 1000);
+      frame(0);
+      return { cv: cv, frame: frame, D: D };
+    });
+  }
+  window.gtePotdScene = function (spec) {                 // for the social poster: JPEG frames of the video, made on the site itself
+    return potdScene(spec).then(function (sc) {
+      window.gtePotdFrame = function (ms) { sc.frame(ms); return sc.cv.toDataURL(spec.overFootage ? "image/png" : "image/jpeg", 0.9); };
+      return sc.D;
+    });
+  };
   function potdVideo(s, onTick) {
     var types = ["video/mp4;codecs=avc1.42E01E", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
     var mime = window.MediaRecorder ? types.filter(function (t) { return MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(t); })[0] : null;
     if (!mime) return Promise.reject(new Error("This browser can't record video. Try Chrome or Safari."));
-    return potdFonts().then(function () {
-      var card = document.createElement("canvas"); potdDraw(card, s);
-      var bg = card.getContext("2d").getImageData(6, 6, 1, 1).data, bgc = "rgb(" + bg[0] + "," + bg[1] + "," + bg[2] + ")";
-      var acc = POTD_ACC[s.pal] || POTD_ACC.navy, W = 1080, H = 1920, D = 8000;
-      var cv = document.createElement("canvas"); cv.width = W; cv.height = H; var x = cv.getContext("2d");
-      var back = document.createElement("canvas"); back.width = W; back.height = H; var bx = back.getContext("2d");   // the blurred backdrop, drawn once
-      bx.fillStyle = bgc; bx.fillRect(0, 0, W, H);
-      try { bx.filter = "blur(36px) brightness(0.45)"; } catch (e) {}
-      var sc = H / card.height; bx.drawImage(card, (W - card.width * sc) / 2, 0, card.width * sc, H); bx.filter = "none";
-      bx.fillStyle = "rgba(0,0,0,0.35)"; bx.fillRect(0, 0, W, H);
-      var cw = 880, ch = Math.round(cw * card.height / card.width), cx0 = 60, cy0 = 300;   // card clear of TikTok's right-side buttons and bottom caption
-      function ease(t) { return 1 - Math.pow(1 - Math.min(1, Math.max(0, t)), 3); }
-      function frame(ms) {
-        var t = ms / 1000;
-        x.drawImage(back, 0, 0);
-        x.textAlign = "left"; x.textBaseline = "alphabetic";
-        var a1 = ease(t / 0.6);
-        x.globalAlpha = a1; x.fillStyle = acc; x.font = 'italic 900 78px "Big Shoulders Display", Impact, sans-serif';
-        x.fillText("FREE PLAY OF THE DAY", cx0, 210 - (1 - a1) * 30);
-        x.fillStyle = "#ffffff"; x.font = '700 34px Archivo, Arial, sans-serif'; x.globalAlpha = a1 * 0.85; x.fillText("GainTheEdge · " + (s.date || ""), cx0, 262);
-        var a2 = ease((t - 0.25) / 0.9), z = 0.9 + 0.1 * a2 + 0.03 * Math.max(0, (t - 1.2) / (D / 1000 - 1.2));
-        var w = cw * z, h = ch * z, px = cx0 + (cw - w) / 2, py = cy0 + (ch - h) / 2;
-        x.globalAlpha = a2; x.save(); x.shadowColor = "rgba(0,0,0,0.55)"; x.shadowBlur = 50; x.shadowOffsetY = 18;
-        x.drawImage(card, px, py, w, h); x.restore();
-        var a3 = ease((t - 2) / 0.8);
-        x.globalAlpha = a3; x.fillStyle = "#ffffff"; x.font = '800 44px Archivo, Arial, sans-serif';
-        x.fillText("Result posted after the game.", cx0, cy0 + ch + 110 - (1 - a3) * 20);
-        x.fillStyle = acc; x.fillText("Follow so you don't miss it.", cx0, cy0 + ch + 168 - (1 - a3) * 20);
-        x.globalAlpha = 1;
-      }
-      frame(0);
+    return potdScene(s).then(function (sc) {
+      var cv = sc.cv, frame = sc.frame, D = sc.D;
       return new Promise(function (res, rej) {
         var st = cv.captureStream(30), rec = new MediaRecorder(st, { mimeType: mime, videoBitsPerSecond: 8000000 }), parts = [];
         rec.ondataavailable = function (e) { if (e.data && e.data.size) parts.push(e.data); };
@@ -4314,7 +4449,7 @@
       "</div></div>" +
       '<div class="ps-act"><button type="button" class="btn ghost" data-dl>Download image</button><button type="button" class="btn ghost" data-vid>🎬 TikTok video</button><button type="button" class="btn ghost" data-tt>Copy TikTok caption</button><button type="button" class="btn ghost" data-cp="ig">Copy Instagram caption</button><button type="button" class="btn ghost" data-cp="x">Copy X post</button>' +
       (posted ? '<span class="ps-st ok">✓ Posted ' + esc(new Date(c.posted_at).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })) + (c.note ? " · " + esc(c.note) : "") + "</span>"
-        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to Instagram, X & Threads") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
+        : '<button type="button" class="btn" data-pub>' + (queued ? "Update and publish" : "Publish to socials") + "</button>" + (queued ? '<button type="button" class="btn ghost" data-unpub>Cancel</button>' : "")) +
       '</div><p class="ps-st" data-st>' + (queued ? "⏳ Queued: it posts within a few minutes" + (c.note ? " (" + esc(c.note) + ")" : "") + "." : "") + "</p></form>", function (m, close) {
       var cv = m.querySelector("canvas"), stars0 = s.stars || rated(x).stars || 0, t;
       function read() {
@@ -4364,7 +4499,7 @@
             chosen_by: AUTH.user.id, chosen_at: new Date().toISOString(), spec: s, caption_ig: ig, caption_x: xp, publish_at: new Date().toISOString(), posted_at: null, note: null }, { onConflict: "day" }).select().maybeSingle().then(function (r) {
             b.disabled = false;
             if (r && r.error) return say("Couldn’t publish: " + esc(r.error.message) + (/column|schema/i.test(r.error.message) ? " (run the Free Play setup SQL in Supabase first)" : ""));
-            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to Instagram, X and Threads");
+            FREE.choice = (r && r.data) || null; freePoll(); close(); render(); toast("Queued: posting to your socials");
           }, function (er) { b.disabled = false; say("Couldn’t publish: " + esc((er && er.message) || er)); });
         }
       });
@@ -4405,7 +4540,7 @@
       if (g.combo && g.combo.team) def = g.combo.team === g.away_abbr ? "sa" : "sh";
       var ang = g.angle && String(g.angle.pick || ""); if (ang) def = ang.indexOf(g.away_abbr) === 0 || ang.indexOf(g.away) === 0 ? "sa" : "sh";
       // the bet we actually flagged on this game (Nov 12 2026, outside audit): its own stars, stake, side and line, never a default
-      var P = null, PK = [["angle", g.home_abbr], ["combo"], ["fs"], ["mk"], ["lh"], ["fm"], ["rm"], ["ft"]];
+      var P = null, PK = [["angle", g.home_abbr], ["combo"], ["bs"], ["hc"], ["re"], ["fs"], ["mk"], ["lh"], ["fm"], ["rm"], ["ft"]];
       for (var pi = 0; pi < PK.length && !P; pi++) { var c = g[PK[pi][0]]; if (c && !c.paper && +c.stake > 0) P = { k: PK[pi][0], x: c, team: c.team || PK[pi][1] }; }
       if (P) {
         var opt = P.k === "ft" ? "ov" : P.k === "mk" ? (P.team === g.away_abbr ? "ma" : "mh") : (P.team === g.away_abbr ? "sa" : "sh");
