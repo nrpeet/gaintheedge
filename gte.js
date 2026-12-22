@@ -1119,7 +1119,62 @@
     if (k && !k.tba && k.utc) return etYmd(new Date(k.utc).toISOString());
     var d = state.data && state.data.date; return d ? String(d).replace(/-/g, "") : null;
   }
+  // Dec 22 2026 (owner: "when the line changes from Pinnacle I need it reflected on our website as it happens"): the live
+  // Pinnacle watch (Supabase function pin-watch: hourly 8 AM-8 PM PT + 45/30/15/5 min before our tips) saves Pinnacle's line
+  // to pin_lines (members only). The page reads it, refreshes every 5 minutes, and puts the newest line in the Pinnacle row.
+  var PINL = {}, pinT = null;
+  function etFmt(t) { try { return new Date(t).toLocaleString("en-US", { timeZone: "America/New_York", weekday: "short", hour: "numeric", minute: "2-digit" }).replace(",", ""); } catch (e) { return ""; } }
+  function pinLoad(sp, day, force) {
+    var key = sp + day, cur = PINL[key];
+    if (!SB || !(sp === "cbb" || sp === "nba") || (cur && !force && (cur.loading || Date.now() - cur.at < 290000))) return;
+    var y = +day.slice(0, 4), m = +day.slice(4, 6) - 1, d = +day.slice(6, 8);
+    var from = new Date(Date.UTC(y, m, d, 4)).toISOString(), to = new Date(Date.UTC(y, m, d + 1, 12)).toISOString();
+    PINL[key] = { loading: true, at: Date.now(), by: cur ? cur.by : {}, checked: cur ? cur.checked : null, n: cur ? cur.n : 0 };
+    Promise.all([
+      SB.from("pin_lines").select("event_id,commence,home,away,snap,spread_home,ml_home,ml_away").eq("sport", sp).gte("commence", from).lt("commence", to).order("snap", { ascending: true }).limit(5000),
+      SB.from("pin_status").select("checked_at").eq("sport", sp).maybeSingle()
+    ]).then(function (r) {
+      var rows = (r[0] && r[0].data) || [], by = {};
+      rows.forEach(function (x) { (by[x.event_id] = by[x.event_id] || []).push(x); });
+      var was = cur ? cur.n : -1;
+      PINL[key] = { loading: false, at: Date.now(), by: by, n: rows.length, checked: r[1] && r[1].data ? r[1].data.checked_at : null };
+      if (rows.length !== was) { clearTimeout(pinT); pinT = setTimeout(function () { try { render(); } catch (e) {} }, 60); }
+    }, function () { PINL[key] = { loading: false, at: Date.now(), by: {}, n: 0 }; });
+  }
+  setInterval(function () {                                       // keep it live while the page is open
+    if (document.hidden) return;
+    Object.keys(PINL).forEach(function (k) { pinLoad(k.slice(0, 3), k.slice(3), true); });
+  }, 300000);
+  function nameScore(a, b) {
+    function toks(x) { return String(x || "").toLowerCase().replace(/\bst\b\.?/g, "state").replace(/[^a-z0-9 ]/g, " ").split(/\s+/).filter(function (w) { return w.length > 1; }); }
+    var A = toks(a), B = toks(b); return A.filter(function (w) { return B.indexOf(w) >= 0; }).length;
+  }
+  function withLivePin(o, m, home, away) {
+    var oid = m && m.oid || (o && o.mv && o.mv.oid), sp = sportKey(), day = emvDay(o);
+    if (!oid || !day || !SB) return m;
+    pinLoad(sp, day, false);
+    var P = PINL[sp + day], rows = P && P.by && P.by[oid];
+    if (!rows || !rows.length) return m;
+    var f = rows[rows.length - 1], h = (o && o.home) || home, a = (o && o.away) || away;
+    var flip = nameScore(f.home, a) > nameScore(f.home, h);     // the Odds API lists some neutral-site games the other way round
+    function sp2(x) { var v = x.spread_home == null ? null : +x.spread_home; return v == null ? [null, null] : flip ? [v, -v] : [-v, v]; }
+    function ml2(x) { return flip ? [x.ml_home, x.ml_away] : [x.ml_away, x.ml_home]; }
+    var base = m.pin && (m.pin.sp || m.pin.ml) ? m.pin : null, first = rows[0];
+    if (base && base.t0 && +new Date(first.snap) < +new Date(base.t0)) base = null;   // the live watch saw Pinnacle first
+    var o0 = base ? { sp: base.sp ? [base.sp[0][0], base.sp[1][0]] : sp2(first), ml: base.ml ? [base.ml[0][0], base.ml[1][0]] : ml2(first), at: (base.at || [])[0] } :
+      { sp: sp2(first), ml: ml2(first), at: etFmt(first.snap) };
+    var n = { sp: sp2(f), ml: ml2(f) }, started = Date.now() > +new Date(f.commence);
+    var pin = { sp: [[o0.sp[0], n.sp[0]], [o0.sp[1], n.sp[1]]], ml: [[o0.ml[0], n.ml[0]], [o0.ml[1], n.ml[1]]], at: [o0.at, etFmt(f.snap)], closed: started, live: 1, checked: P.checked };
+    if (pin.sp[0][0] == null && pin.sp[0][1] == null) pin.sp = null;
+    if (pin.ml[0][0] == null && pin.ml[0][1] == null) pin.ml = null;
+    var out = {}; for (var k in m) out[k] = m[k]; out.pin = pin;
+    return out;
+  }
   function mvFor(o, home, away) {
+    var r = mvFor0(o, home, away);
+    return r ? withLivePin(o, r, home, away) : r;
+  }
+  function mvFor0(o, home, away) {
     if (!o) return null;
     var sp = sportKey(), day = emvDay(o), h = o.home || home, a = o.away || away;
     if (!day || !h || !a) return o.mv;
@@ -1159,8 +1214,11 @@
     var out = "";
     if (pin) {
       var pa = pin.at || [];
+      var ago = pin.checked ? Math.max(0, Math.round((Date.now() - +new Date(pin.checked)) / 60000)) : null;
       out += block(pin, "Pinnacle", pin.closed ? "open \u2192 close" : "open \u2192 now",
-        "The sharp book \u00b7 " + (pa[0] ? "open " + pa[0] + " (first Pinnacle line we have)" : "") + (pin.closed ? " \u00b7 close at tip" : pa[1] && pa[1] !== pa[0] ? " \u00b7 now " + pa[1] : ""));
+        "The sharp book \u00b7 " + (pa[0] ? "open " + pa[0] + " (first Pinnacle line we have)" : "") +
+        (pin.closed ? " \u00b7 close " + (pin.live && pa[1] ? pa[1] + " (last check before tip)" : "at tip") : pa[1] && pa[1] !== pa[0] ? " \u00b7 " + (pin.live ? "last move " : "now ") + pa[1] : "") +
+        (pin.live && !pin.closed && ago != null ? " \u00b7 checked " + (ago < 1 ? "just now" : ago < 60 ? ago + " min ago" : Math.round(ago / 60) + " h ago") : ""));
     }
     if (main) {
       var at = main.at || [], book = main.espn ? (main.book || "DraftKings") : "US books";
