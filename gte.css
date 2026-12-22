@@ -2006,3 +2006,5 @@ html.v3 .t3-showall { display: block; width: 100%; margin-top: 12px; min-height:
 @media (min-width: 1100px) {
   .mc.t3 .t3-lg { position: static; order: 9; width: 150px; height: 150px; opacity: 1; margin: auto auto 0; padding-top: 18px; z-index: auto; filter: drop-shadow(0 6px 14px rgba(0,0,0,.35)); }
 }
+.mvb-k { font-weight: 800; color: var(--ink); letter-spacing: 0; text-transform: none; }
+.mvb-sep { height: 1px; background: var(--line); margin: 8px -10px 6px; }
