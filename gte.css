@@ -1813,3 +1813,21 @@ progress[data-psprog] { width: 160px; vertical-align: middle; accent-color: var(
 .mc .trk .pc { color: var(--ink-2); font-weight: 500; }
 .mc .trk-g, .mc .trk-r { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
 .mc .trk-g i { flex-basis: 100%; }
+
+/* Dec 22 2026: open -> now box (spread + moneyline) on every pick and game */
+.mvb { container-type: inline-size; margin: 8px 0 4px; padding: 8px 10px 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--card-2); font-variant-numeric: tabular-nums; }
+.mvb-r { display: grid; grid-template-columns: minmax(0, 1fr) minmax(64px, auto) minmax(84px, auto); align-items: baseline; column-gap: 12px; padding: 3px 0; }
+.mvb-r + .mvb-r:not(.mvb-h) { border-top: 1px solid var(--line); }
+.mvb-h { font-size: 10.5px; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3); padding-top: 0; }
+.mvb-h span:first-child { text-transform: none; letter-spacing: 0; font-size: 11.5px; }
+.mvb-t { font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mvb-c { text-align: right; white-space: nowrap; font-size: 14px; }
+.mvb .mvb-c:nth-child(2) { min-width: 64px; } 
+@container (max-width: 330px) { .mvb-c { font-size: 12.5px; } .mvb-a { margin: 0 3px; } .mvb-t { font-size: 12.5px; } }
+.mvb-c b { font-weight: 800; }
+.mvb-o { color: var(--ink-3); }
+.mvb-a { color: var(--ink-3); margin: 0 5px; }
+.mvb-r.to .mvb-c b { color: var(--win); }
+.mvb-f { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 2px 10px; margin-top: 4px; font-size: 11.5px; color: var(--ink-2); }
+.mvb-f b { font-weight: 700; } .mvb-f b.up { color: var(--win); } .mvb-f b.down { color: var(--loss); }
+.mvb-f small { color: var(--ink-3); font-size: 11px; }
