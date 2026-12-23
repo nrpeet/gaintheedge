@@ -781,6 +781,92 @@
     z.fillStyle = "#ff6b2c"; z.fillRect(0, Hf - 14, W * 0.22, 14); z.fillRect(W * 0.23, Hf - 14, W * 0.01, 14);
     return c2;
   }
+  // Dec 22 2026 (owner: the share button should match the new look): the share image as a ticket, the picked team's colour on
+  // top with the pick, logo (when ESPN lets the page draw it) or its letters, then price check and Pinnacle / DraftKings open -> now.
+  function drawShare3(sp, logo) {
+    var W = 1080, H = 1350, c = document.createElement("canvas"); c.width = W; c.height = H;
+    var x = c.getContext("2d"), L = 76, R = W - 76, tc = sp.tc || "#2a2420", ink = sp.light ? "#13110f" : "#ffffff", ink2 = sp.light ? "rgba(19,17,15,.72)" : "rgba(255,255,255,.78)";
+    var BG = "#141110", CARD = "#1d1916", LINE = "rgba(255,255,255,.10)", TX = "#f4efe9", TX2 = "#a59c92", ACC = "#ff6b2c";
+    x.fillStyle = BG; x.fillRect(0, 0, W, H);
+    // ---- the team-colour band
+    var bandH = 700;
+    x.fillStyle = tc; x.fillRect(0, 0, W, bandH);
+    x.save(); x.beginPath(); x.rect(0, 0, W, bandH); x.clip();
+    if (logo) { x.globalAlpha = 0.20; x.drawImage(logo, W - 520, bandH - 470, 560, 560); x.globalAlpha = 1; }
+    else if (sp.wm) { x.globalAlpha = 0.16; x.fillStyle = sp.c2 || ink; x.font = "900 380px " + SH_D; x.textAlign = "right"; x.fillText(sp.wm, W + 20, bandH + 60); x.textAlign = "left"; x.globalAlpha = 1; }
+    x.restore();
+    x.textBaseline = "alphabetic";
+    // wordmark
+    x.font = "italic 900 54px " + SH_D; var wx = L;
+    function word(t, col) { x.fillStyle = col; x.fillText(t, wx, 108); wx += x.measureText(t).width; }
+    word("GAIN", ink); x.save(); x.fillStyle = sp.light ? "#13110f" : ACC; x.transform(1, 0, -0.32, 1, 0, 0); x.fillRect(wx + 14 + 108 * 0.32, 68, 11, 44); x.restore(); wx += 50;
+    word("THE ", ink); word("EDGE", sp.light ? "#13110f" : ACC);
+    x.font = "700 26px " + SH_B; x.fillStyle = ink2; x.fillText(sp.eyebrow.toUpperCase(), L, 178);
+    var y = 250;
+    if (sp.stars || sp.setup) {
+      x.font = "700 40px " + SH_B; var st = ""; for (var k = 0; k < 5; k++) st += k < (sp.stars || 0) ? "\u2605" : "\u2606";
+      x.fillStyle = sp.light ? "#13110f" : "#ffd35a"; if (sp.stars) x.fillText(st, L, y); var sw = sp.stars ? x.measureText(st).width + 18 : 0;
+      x.font = "700 32px " + SH_B; x.fillStyle = ink; x.fillText(sp.setup || "", L + sw, y - 4); y += 30;
+    }
+    var psz = fitFont(x, sp.pick.toUpperCase(), "900", R - L, 210, 90); x.font = "900 " + psz + "px " + SH_D; x.fillStyle = ink;
+    x.fillText(sp.pick.toUpperCase(), L - 4, y + psz * 0.86); y += psz * 0.86 + 58;
+    x.font = "600 36px " + SH_B; x.fillStyle = ink; x.fillText(sp.matchup || "", L, y); y += 52;
+    if (sp.when) { x.font = "500 30px " + SH_B; x.fillStyle = ink2; x.fillText(sp.when, L, y); y += 46; }
+    if (sp.stake) { x.font = "900 64px " + SH_D; x.fillStyle = ink; x.fillText(sp.stake, L, Math.max(y + 46, bandH - 60)); }
+    if (sp.result) {
+      var col = sp.result.cls === "W" ? "#2fd27a" : sp.result.cls === "L" ? "#ff4d5e" : "#98a3bd";
+      x.font = "900 70px " + SH_D; var tw = x.measureText(sp.result.t).width + 64;
+      x.fillStyle = col; x.save(); x.translate(R - tw, bandH - 150); x.beginPath(); x.moveTo(14, 0); x.lineTo(tw, 0); x.lineTo(tw - 14, 92); x.lineTo(0, 92); x.closePath(); x.fill(); x.restore();
+      x.fillStyle = sp.result.cls === "W" ? "#04170c" : "#fff"; x.fillText(sp.result.t, R - tw + 32, bandH - 150 + 72);
+    }
+    // ---- the dark half: price check + line movement
+    y = bandH + 70;
+    function label(t) { x.font = "800 24px " + SH_B; x.fillStyle = ACC; x.fillText(t.toUpperCase(), L, y); y += 22; }
+    if (sp.price) {
+      label("Price check");
+      var cols = [["Needs", sp.price.need], ["We say", sp.price.p], ["Edge", sp.price.edge]], cw = (R - L) / 3;
+      cols.forEach(function (cc, k) { x.font = "600 24px " + SH_B; x.fillStyle = TX2; x.fillText(cc[0], L + k * cw, y + 28);
+        x.font = "900 58px " + SH_D; x.fillStyle = k === 1 ? "#43d17a" : TX; x.fillText(cc[1], L + k * cw, y + 88); });
+      y += 160;
+    }
+    (sp.moves || []).forEach(function (mv, k) {
+      if (!k) {
+        if (mv.say) { x.textAlign = "right"; x.font = "700 24px " + SH_B; x.fillStyle = TX2; x.fillText(mv.book + " " + mv.say, R, y); x.textAlign = "left"; }
+        label("Line movement \u00b7 open \u2192 now");
+      }
+      x.fillStyle = CARD; roundRect(x, L, y + 6, R - L, 92, 18); x.fill();
+      x.font = "800 30px " + SH_B; x.fillStyle = TX; x.fillText(mv.book, L + 26, y + 62);
+      x.font = "500 22px " + SH_B; x.fillStyle = TX2; x.fillText(mv.team, L + 26 + Math.max(220, x.measureText(mv.book).width + 30) - 0, y + 61);
+      function seg(o, n, right) {
+        x.textAlign = "right"; var same = o === n || o == null;
+        x.font = "900 44px " + SH_D; x.fillStyle = TX; x.fillText(n == null ? "\u2014" : n, right, y + 66);
+        if (!same) { var nw = x.measureText(n).width; x.font = "600 30px " + SH_B; x.fillStyle = TX2; x.fillText(o + "  \u2192", right - nw - 14, y + 64); }
+        x.textAlign = "left";
+      }
+      seg(mv.sp[0], mv.sp[1], R - 300); seg(mv.ml[0], mv.ml[1], R - 26);
+      y += 108;
+    });
+    if (!sp.price && !(sp.moves || []).length && sp.why) {     // older cards without numbers: the setup's own reason, not empty space
+      label("Why this pick"); y += 10;
+      x.font = "500 34px " + SH_B; x.fillStyle = TX;
+      var words = String(sp.why).split(/\s+/), line = "", n = 0;
+      for (var wi = 0; wi < words.length && n < 5; wi++) {
+        var t = line ? line + " " + words[wi] : words[wi];
+        if (x.measureText(t).width > R - L && line) { y += 48; x.fillText(n === 4 ? line + "\u2026" : line, L, y); line = words[wi]; n++; }
+        else line = t;
+      }
+      if (line && n < 5) { y += 48; x.fillText(line, L, y); }
+      y += 20;
+    }
+    var tail = [sp.goodTo, sp.rec].filter(Boolean).join("   \u00b7   ");
+    if (tail) { x.font = "500 26px " + SH_B; x.fillStyle = TX2; x.fillText(tail, L, y + 30); y += 50; }
+    var Hf = Math.max(1080, Math.min(H, Math.round(y + 190))), c2 = document.createElement("canvas"); c2.width = W; c2.height = Hf;
+    var z = c2.getContext("2d"); z.drawImage(c, 0, 0, W, Hf, 0, 0, W, Hf);
+    z.font = "700 28px " + SH_B; z.fillStyle = TX; z.fillText("gaintheedge.io", L, Hf - 84);
+    z.font = "500 22px " + SH_B; z.fillStyle = "#6f665d"; z.fillText("For entertainment and research, not financial advice. 21+.", L, Hf - 50);
+    z.fillStyle = ACC; z.fillRect(0, Hf - 14, W * 0.22, 14); z.fillRect(W * 0.23, Hf - 14, W * 0.01, 14);
+    return c2;
+  }
   function roundRect(x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); }
   function betSpec(x) {
     var gr = grade(x), rt = rated(x), kind = pickKind(x), L = lineOf(x), lim = kind ? limitOf(floorOf(x), kind, L, x.price) : null, lines = [];
@@ -790,7 +876,32 @@
     return { eyebrow: sportLbl() + " \u00b7 " + (isCBB() ? nbaDay(state.data.date) : "Week " + state.data.week) + " \u00b7 " + x.market, teams: teams,
       when: settled(gr.r) ? "Final " + (gr.A != null ? x.away + " " + gr.A + ", " + x.home + " " + gr.H : "") : kickText(x.kickoff), label: "Pick",
       pick: pretty(x.pick), stars: rt.stars, setup: (x.setups[0] || {}).name || "", lines: lines,
-      result: settled(gr.r) ? { t: gr.r === "W" ? "WON" : gr.r === "L" ? "LOST" : "PUSH", cls: gr.r } : null };
+      result: settled(gr.r) ? { t: gr.r === "W" ? "WON" : gr.r === "L" ? "LOST" : "PUSH", cls: gr.r } : null, v3: v3Spec(x, rt, lim, kind, L, gr) };
+  }
+  function v3Spec(x, rt, lim, kind, Ln, gr) {
+    try {
+      var tot = x.market.indexOf("Total") >= 0 && x.market !== "Team Total", side = tot ? null : sideOf(x), team = side ? x[side] : null;
+      var th = team && x.market !== "Teaser" ? teamHex(team) : null, ti = team && x.market !== "Teaser" ? teamInfo(team) : null;
+      var ab = team ? abbr(team) : x.market === "Teaser" ? "TSR" : (/^under/i.test(x.pick) ? "UNDER" : "OVER"), kl = kickLbl(x);
+      var o = x.odds || {}, pc = null;
+      if (o.p != null && x.price != null && !isNaN(+x.price) && !settled(gr.r)) {      // same numbers as the ticket's price check
+        var px = +x.price, need = px > 0 ? 100 / (px + 100) : -px / (-px + 100), ed = 100 * (+o.p - need);
+        pc = { need: pct(need), p: pct(+o.p), edge: (ed >= 0 ? "+" : MIN) + Math.abs(ed).toFixed(1) + "%" };
+      }
+      var moves = [], m = x.market === "Teaser" ? null : mvFor(x), i = side === "home" ? 1 : 0;
+      function sp(v) { return v == null ? null : Math.abs(v) < .05 ? "PK" : (v > 0 ? "+" : MIN) + u(Math.abs(v)); }
+      function row(book, mm) { if (!mm || !(mm.sp || mm.ml) || !side) return;
+        var to = moveTo(mm), say = to < 0 ? "hasn\u2019t moved" : to === i ? "\u25b2 moved our way" : "\u25bc moved against us";
+        moves.push({ book: book, team: ab, say: say, sp: mm.sp ? [sp(mm.sp[i][0]), sp(mm.sp[i][1])] : [null, null], ml: mm.ml ? [mm.ml[i][0] == null ? null : price(mm.ml[i][0]), mm.ml[i][1] == null ? null : price(mm.ml[i][1])] : [null, null] }); }
+      if (m) { row("Pinnacle", m.pin); row(m.espn ? (m.book || "DraftKings") : "US books", m); }
+      var good = lim && lim.ok && kind && kind !== "price" && lim.steps ? "Good to " + (kind === "spread" ? ab + " " + lineTxt(lim.line) : (kind === "over" ? "Over " : "Under ") + u(lim.line)) + " at " + price(x.price) : "";
+      return { tc: th ? th.c : null, c2: th ? th.c2 : null, light: th ? th.light : false, logo: ti && ti.l ? ti.l : null, wm: ab,
+        eyebrow: [sportLbl(), isCBB() || isNBA() ? nbaDay(state.data.date) : "Week " + state.data.week, x.market, kl && !settled(gr.r) ? kl.t : "", price(x.price)].filter(Boolean).join(" \u00b7 "),
+        pick: team ? pretty(x.pick).replace(team, ab) : pretty(x.pick), matchup: x.market === "Teaser" ? String(x.game || "") : (shortName(x.away) || x.away) + (isNeutral(x) ? " vs " : " @ ") + (shortName(x.home) || x.home),
+        stake: rt.stake ? u(rt.stake) + "u" : "Watch list", price: pc, moves: moves, goodTo: good,
+        why: (x.setups[0] || {}).why || x.plain || "",
+        rec: (function () { var r = ratings()[(x.setups[0] || {}).name]; return r && r.n ? "Setup backtest " + r.w + "\u2013" + r.l + " (" + pct(r.rate) + ")" : ""; })() };
+    } catch (e) { return null; }
   }
   function nbaSpec(g) {
     var a = g.angle, s = nbaScore(g), lines = [];
@@ -801,8 +912,12 @@
       pick: a ? "Bet " + a.pick : favTxt(g, g.our_spread), stars: a ? a.stars : 0, setup: "", lines: lines, result: null };
   }
   function openShare(sp, fname) {
+    var logoImg = null;
     var go = function () {
-      var c = drawShare(sp);
+      var c = LOOK3 && sp.v3 ? drawShare3(Object.assign({}, sp, sp.v3, { when: sp.when, stars: sp.stars, setup: sp.setup, result: sp.result }), logoImg) : drawShare(sp);
+      try { c.toDataURL("image/png").length; } catch (e) {   // the logo came from a site that doesn't allow it in an image: draw without it
+        c = drawShare3(Object.assign({}, sp, sp.v3, { when: sp.when, stars: sp.stars, setup: sp.setup, result: sp.result }), null);
+      }
       c.toBlob(function (blob) {
         if (!blob) return;
         var url = URL.createObjectURL(blob), file = null;
@@ -822,7 +937,12 @@
       }, "image/png");
     };
     var fl = document.fonts && document.fonts.load ? Promise.all([document.fonts.load('900 100px "Big Shoulders Display"'), document.fonts.load('700 30px "Archivo"'), document.fonts.load('500 30px "Archivo"')]).catch(function () {}) : Promise.resolve();
-    fl.then(go, go);
+    var lg = LOOK3 && sp.v3 && sp.v3.logo ? new Promise(function (res) {
+      var im = new Image(), t = setTimeout(res, 2500); im.crossOrigin = "anonymous";
+      im.onload = function () { clearTimeout(t); logoImg = im; res(); }; im.onerror = function () { clearTimeout(t); res(); };
+      im.src = sp.v3.logo;
+    }) : Promise.resolve();
+    Promise.all([fl, lg]).then(go, go);
   }
   // ---------- team logos (ESPN's public team list; the letter badge stays if a logo can't load) ----------
   var TEAMREG = { cfb: null, nfl: null, nba: null, cbb: null }, TEAMREQ = {};
@@ -1256,7 +1376,7 @@
     var m = /[?&]look=(new|classic)\b/.exec(location.search || "");
     if (m) { try { localStorage.setItem("gte.look", m[1]); } catch (e) {} }
     var v = m ? m[1] : (function () { try { return localStorage.getItem("gte.look"); } catch (e) { return null; } })();
-    return v === "new";
+    return v !== "classic";          // Dec 22 2026: the new look is the default; classic is a choice in Settings
   })();
   document.documentElement.classList.toggle("v3", LOOK3);
   state.t3compact = storeGet("gte.t3compact") === "1";
@@ -6541,7 +6661,7 @@
     if (gp) gp.addEventListener("click", function (e) { var b = e.target.closest && e.target.closest("[data-look]"); if (b) setLook(b.getAttribute("data-look")); });
     if (!LOOK3) {
       var nv0 = document.querySelector("nav.tabs");
-      if (nv0 && storeGet("gte.lookTry") !== "x") {
+      if (false && nv0 && storeGet("gte.lookTry") !== "x") {      // Dec 22 2026: new look is the default; no nudge needed
         nv0.insertAdjacentHTML("afterend", '<div class="trylook"><button type="button" data-look="new">See the new look ›</button><button type="button" class="x" aria-label="Hide">×</button></div>');
         var tl = document.querySelector(".trylook");
         tl.addEventListener("click", function (e) { if (e.target.closest(".x")) { storeSet("gte.lookTry", "x"); tl.remove(); return; } if (e.target.closest("[data-look]")) setLook("new"); });
