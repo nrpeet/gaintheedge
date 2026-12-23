@@ -133,9 +133,9 @@
    "Model Edge 6+"
   ],
   "kickoff": "2026-12-22T19:00:00",
-  "result": null,
-  "units": null,
-  "final": "",
+  "result": "W",
+  "units": 1.09,
+  "final": "73\u201377",
   "posted": {
    "x": "2135480408150048956",
    "ig": "18042971105894362"
@@ -172,6 +172,11 @@
    "neutral": false
   },
   "text_x": "\ud83c\udfc0 GTE FREE PLAY \u00b7 Tue Dec 22\n\nRadford +1.5\nElon @ Radford \u00b7 7:00 PM ET\n\nOur model has Radford by 2.0; the market a pick'em: 2.0 pts of value on Radford.\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
-  "posted_at": "2026-12-22T20:59:50.487665+00:00"
+  "posted_at": "2026-12-22T20:59:50.487665+00:00",
+  "result_posted": {
+   "x": "2135623392749293802",
+   "ig": "17969419809210334"
+  },
+  "result_at": "2026-12-23T06:28:05.017281+00:00"
  }
 ]
