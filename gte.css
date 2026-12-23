@@ -2007,3 +2007,13 @@ html.v3 .t3-showall { display: block; width: 100%; margin-top: 12px; min-height:
 }
 .mvb-k { font-weight: 800; color: var(--ink); letter-spacing: 0; text-transform: none; }
 .mvb-sep { height: 1px; background: var(--line); margin: 8px -10px 6px; }
+.mvb-tr { border-top: 1px dashed var(--line); }
+.mvb-tr.to .mvb-t { font-weight: 800; }
+/* Dec 23 2026: who's out (college football availability) */
+.avl { margin: 10px 0 2px; border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font-size: 12.5px; }
+.avl-h { font-weight: 800; margin-bottom: 4px; }
+.avl-h small { font-weight: 500; color: var(--ink-3, #8d847a); margin-left: 6px; }
+.avl-r { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 3px 0; border-top: 1px dashed var(--line); }
+.avl-r b { font-weight: 700; }
+.avl-r span { color: var(--ink-2, inherit); }
+.avl-f { margin-top: 5px; font-size: 11.5px; color: var(--ink-3, #8d847a); }
