@@ -1206,6 +1206,19 @@
   // Dec 22 2026 (owner: "show how the line and ML moved on every pick and game"): open -> now, spread + moneyline, each team.
   // mv = {sp: [[away open, away now], [home open, home now]], ml: [[..], [..]], at: [first seen, latest], src}. The team the
   // market moved toward is green (its number got worse for bettors = money came in on it). side: our pick's "away"/"home".
+  // Dec 23 2026 (owner: "I need the model to reflect who is playing and who is not"): who's out for each team and how
+  // much it moved our number (college football, avail.py: portal entrants, opt-outs, injuries, each player's value
+  // against his replacement from this season's play-by-play).
+  function availBox(x) {
+    var a = x && x.avail; if (!a || !(a.home || a.away)) return "";
+    var hn = shortName(x.home) || x.home, an = shortName(x.away) || x.away, bits = [];
+    var m = +a.margin || 0, t = +a.total || 0;
+    if (Math.abs(m) >= 0.25) bits.push("spread " + u(Math.abs(m)) + " toward " + (m > 0 ? hn : an));
+    if (Math.abs(t) >= 0.25) bits.push("total " + (t > 0 ? "+" : MIN) + u(Math.abs(t)));
+    function row(nm, txt) { return txt ? '<div class="avl-r"><b>' + esc(nm) + "</b><span>" + esc(txt) + "</span></div>" : ""; }
+    return '<div class="avl"><div class="avl-h">Who\u2019s out <small>' + (bits.length ? "our number moved: " + esc(bits.join(", ")) : "no change to our number") + "</small></div>" +
+      row(an, a.away) + row(hn, a.home) + '<div class="avl-f">Each player\u2019s points are what he\u2019s worth over his replacement, times the chance he misses, minus games he already missed. Portal players may still play.</div></div>';
+  }
   function moveTo(mv) {
     if (!mv.sp && !mv.ml && mv.pin) mv = mv.pin;
     var s = mv.sp, m = mv.ml;
@@ -1228,10 +1241,12 @@
       if (r[0][0] == null && r[1][0] == null) return null;
       return flip ? [r[1], r[0]] : r;
     }
-    var sp = two(o.pointSpread, spv), ml = two(o.moneyline, mlv);
+    var sp = two(o.pointSpread, spv), ml = two(o.moneyline, mlv), tot = null;
+    try { var ov = (o.total || {}).over || {}, t0 = num((ov.open || {}).line), t1 = num((ov.close || ov.current || {}).line);
+      if (t0 != null && t0 > 20) tot = [t0, t1 != null && t1 > 20 ? t1 : t0]; } catch (e) { tot = null; }
     if (!sp && !ml) return null;
     var by = (o.provider && o.provider.name) || "the book";
-    return { sp: sp, ml: ml, at: null, book: by, espn: 1 };
+    return { sp: sp, ml: ml, tot: tot, at: null, book: by, espn: 1 };
   }
   var EMV = {}, emvT = null;
   function emvDay(o) {
@@ -1284,7 +1299,7 @@
     var o0 = base ? { sp: base.sp ? [base.sp[0][0], base.sp[1][0]] : sp2(first), ml: base.ml ? [base.ml[0][0], base.ml[1][0]] : ml2(first), at: (base.at || [])[0] } :
       { sp: sp2(first), ml: ml2(first), at: etFmt(first.snap) };
     var n = { sp: sp2(f), ml: ml2(f) }, started = Date.now() > +new Date(f.commence);
-    var pin = { sp: [[o0.sp[0], n.sp[0]], [o0.sp[1], n.sp[1]]], ml: [[o0.ml[0], n.ml[0]], [o0.ml[1], n.ml[1]]], at: [o0.at, etFmt(f.snap)], closed: started, live: 1, checked: P.checked };
+    var pin = { sp: [[o0.sp[0], n.sp[0]], [o0.sp[1], n.sp[1]]], ml: [[o0.ml[0], n.ml[0]], [o0.ml[1], n.ml[1]]], at: [o0.at, etFmt(f.snap)], closed: started, live: 1, checked: P.checked, tot: m.pin && m.pin.tot ? m.pin.tot : null };
     if (pin.sp[0][0] == null && pin.sp[0][1] == null) pin.sp = null;
     if (pin.ml[0][0] == null && pin.ml[0][1] == null) pin.ml = null;
     var out = {}; for (var k in m) out[k] = m[k]; out.pin = pin;
@@ -1322,12 +1337,24 @@
     }
     function wiggle(m) { return [m.sp, m.ml].some(function (a) { return a && a.some(function (r) { return r[0] != null && r[1] != null && r[0] !== r[1]; }); }); }
     // one block: a header (whose line, open -> now/close), both teams, then which way it went and when
+    var ou = side === "over" || side === "under";
     function block(m, head, sub, firstLbl) {
-      var to = moveTo(m), at = m.at || [], cap;
+      var to = moveTo(m), at = m.at || [], cap, cls;
       if (to < 0) cap = wiggle(m) ? "Barely moved since the open" : "No move since the open";
       else cap = "Moved toward " + names[to] + (side === "away" || side === "home" ? ((side === "home") === (to === 1) ? " (the team we picked)" : " (the other team)") : "");
-      var cls = to < 0 ? "" : side && ((side === "home") === (to === 1)) ? "up" : side ? "down" : "";
-      var rows = [0, 1].map(function (i) { return '<div class="mvb-r' + (to === i ? " to" : "") + '"><span class="mvb-t">' + esc(names[i] || "") + "</span>" + pair(m.sp, sp, i) + pair(m.ml, price, i) + "</div>"; }).join("");
+      cls = to < 0 ? "" : (side === "away" || side === "home") && ((side === "home") === (to === 1)) ? "up" : (side === "away" || side === "home") ? "down" : "";
+      var T = m.tot && m.tot[0] != null ? m.tot : null;
+      if (ou) {                                   // an over/under pick: what the TOTAL did is the story
+        if (!T) { cap = "Total: no open \u2192 now from this source"; cls = ""; }
+        else {
+          var d = (T[1] != null ? T[1] : T[0]) - T[0];
+          if (Math.abs(d) < .01) { cap = "The total hasn\u2019t moved since the open"; cls = ""; }
+          else { var ours = (d < 0) === (side === "under");
+            cap = "Total moved " + (d < 0 ? "down " : "up ") + u(Math.abs(d)) + " (toward the " + (d < 0 ? "Under" : "Over") + (ours ? ", our side)" : ", the other side)"); cls = ours ? "up" : "down"; }
+        }
+      }
+      var rows = [0, 1].map(function (i) { return '<div class="mvb-r' + (!ou && to === i ? " to" : "") + '"><span class="mvb-t">' + esc(names[i] || "") + "</span>" + pair(m.sp, sp, i) + pair(m.ml, price, i) + "</div>"; }).join("");
+      if (T) rows += '<div class="mvb-r mvb-tr' + (ou ? " to" : "") + '"><span class="mvb-t">Total</span>' + pair([[T[0], T[1]]], function (v) { return u(v); }, 0) + '<span class="mvb-c"></span></div>';
       return '<div class="mvb-r mvb-h"><span><b class="mvb-k">' + esc(head) + "</b> " + esc(sub) + '</span><span class="mvb-c">Spread</span><span class="mvb-c">Moneyline</span></div>' + rows +
         '<div class="mvb-f"><b class="' + cls + '">' + esc(cap) + "</b>" + (firstLbl ? "<small>" + esc(firstLbl) + "</small>" : "") + "</div>";
     }
@@ -1410,7 +1437,7 @@
       (rt.beat ? '<div class="alert warn" style="opacity:.85"><b>⇄ Chosen over the other side</b><span>' + esc(pretty(rt.beat.pick)) + " is benched</span></div>" : "");
     var sig = x.signal && x.signal.read ? '<div class="t3-sig ' + esc(x.signal.read) + '"><i></i>' + esc(x.signal.label) + (x.signal.reason ? " · " + esc(x.signal.reason) : "") + "</div>" : "";
     var sigRows = x.signal && (x.signal.rows || []).length ? '<details class="t3-more"><summary>Signal check: every data point</summary><dl class="sig-rows">' + x.signal.rows.map(function (r) { return "<div><dt>" + esc(r[0]) + "</dt><dd>" + esc(pretty(r[1])) + "</dd></div>"; }).join("") + "</dl></details>" : "";
-    var mv = x.market === "Teaser" ? "" : moveBox(mvFor(x), shortName(x.away) || x.away, shortName(x.home) || x.home, tot ? null : picked);
+    var mv = x.market === "Teaser" ? "" : moveBox(mvFor(x), shortName(x.away) || x.away, shortName(x.home) || x.home, tot ? (x.market === "Team Total" ? null : /^under/i.test(x.pick) ? "under" : /^over/i.test(x.pick) ? "over" : null) : picked);
     var pinb = x.signal ? pinLine(x) : sharpLine(x) + pinLine(x);
     var gt = goodTo(x, paper);
     return '<article class="mc t3' + (paper ? " watch" : "") + '" style="' + st + '">' +
@@ -1424,7 +1451,7 @@
         '<div class="t3-sec"><div class="teams">' + (x.market === "Teaser" ? teaserRows(x, gr) : teamRow(x.away, "away", x, gr, picked) + teamRow(x.home, "home", x, gr, picked)) + "</div>" + modelStrip(x) + "</div>" +
         (function () { var pc = priceCheck(x, paper); return pc ? '<div class="t3-sec"><h4>Price check</h4>' + pc + "</div>" : ""; })() +
         (mv || pinb ? '<div class="t3-sec"><h4>Line movement</h4>' + mv + pinb + "</div>" : "") + '</div><div class="t3-cb">' +
-        '<div class="t3-sec"><h4>Why this pick</h4>' + plainHtml(x) + anglesLine(x) + splits + histLine(x) + numberBox(x, paper, true) + (x.qb ? '<div class="flag">QB check: ' + esc(x.qb) + "</div>" : "") + "</div>" +
+        '<div class="t3-sec"><h4>Why this pick</h4>' + plainHtml(x) + anglesLine(x) + splits + histLine(x) + numberBox(x, paper, true) + (x.qb ? '<div class="flag">QB check: ' + esc(x.qb) + "</div>" : "") + availBox(x) + "</div>" +
         (trackHtml(x) ? '<div class="t3-sec">' + trackHtml(x) + "</div>" : "") +
         (sigRows ? '<div class="t3-sec">' + sigRows + "</div>" : "") +
         '<div class="t3-sec"><details class="t3-more"><summary>The setup' + (x.setups.length > 1 ? "s" : "") + " and record</summary>" + fbPreview(x) + why + (isFootball() ? historyHtml(historyFor(x.away, x.home)) : "") + (x.edge && !x.plain ? '<div class="edge">' + esc(pretty(x.edge)) + "</div>" : "") + "</details></div>" +
@@ -1465,7 +1492,7 @@
     return '<article class="mc' + (paper ? " watch" : "") + (tcs ? " tc" : "") + '"' + tcs + '>' +
       '<div class="mc-top"><span class="mkt">' + mk + " · " + esc(price(x.price)) + (kickLbl(x) ? ' <span class="kt' + (kickLbl(x).soon ? " soon" : "") + '">\u00b7 ' + esc(kickLbl(x).t) + "</span>" : "") + '</span><span class="stk tnum">' + (paper ? "0u<small>watch</small>" : u(rt.stake) + "u<small>" + money(rt.stake * unitDollars()) + "</small>") + "</span></div>" +
       '<div class="teams">' + (x.market === "Teaser" ? teaserRows(x, gr) : teamRow(x.away, "away", x, gr, picked) + teamRow(x.home, "home", x, gr, picked)) + "</div>" + modelStrip(x) +
-      (x.market === "Teaser" ? "" : moveBox(mvFor(x), shortName(x.away) || x.away, shortName(x.home) || x.home, x.market.indexOf("Total") >= 0 ? null : sideOf(x))) +
+      (x.market === "Teaser" ? "" : moveBox(mvFor(x), shortName(x.away) || x.away, shortName(x.home) || x.home, x.market.indexOf("Total") >= 0 ? (x.market === "Team Total" ? null : /^under/i.test(x.pick) ? "under" : /^over/i.test(x.pick) ? "over" : null) : sideOf(x))) +
       (rt.low ? '<div class="alert"><b>⚠ Low sample · Low trust</b><span>' + rt.n + " backtested games · capped at " + u(LOW_STAKE) + "u</span></div>" : "") +
       (conflict ? '<div class="alert warn"><b>⇄ Opposite side also listed</b><span>' + esc(pretty(conflict.pick)) + " · bet one side only</span></div>" : "") +
       (rt.benched === "lost" ? '<div class="alert warn"><b>⇄ Benched: other side is stronger</b><span>Playing ' + esc(pretty(rt.vs.pick)) + " (" + esc(baseRated(rt.vs).by) + ", floor " + pct(baseRated(rt.vs).lo) + " vs " + pct(rt.was.lo) + ")</span></div>" : "") +
@@ -1479,7 +1506,7 @@
       '<div class="mc-foot"><span class="fl2">' + foot + '</span><span class="acts2">' + (x.market !== "Teaser" && x.away && x.home && !isNBA() ? '<button type="button" class="sharebtn" data-mu-a="' + esc(x.away) + '" data-mu-h="' + esc(x.home) + '" data-mu-k="' + esc(x.game || "") + '" data-mu-t="' + esc(x.kickoff || "") + '" data-mu-n="' + (x.neutral ? 1 : 0) + '">Matchup</button>' : "") + trackBtn(sportKey() + ":" + x.id) + '<button type="button" class="sharebtn" data-share="' + esc(x.id || "") + '" aria-label="Share this pick as an image">' + SHARE_ICO + "Share</button></span></div>" +
       (function () { var fb = freeBtn(x, rt); return fb ? '<div class="mc-adm"><span>Owner only</span>' + fb + "</div>" : ""; })() +
       "<details><summary>Why this pick</summary><div class=\"why\">" + fbPreview(x) + why + (isFootball() ? historyHtml(historyFor(x.away, x.home)) : "") +
-      (x.qb ? '<div class="flag">QB check: ' + esc(x.qb) + "</div>" : "") + (x.edge && !x.plain ? '<div class="edge">' + esc(pretty(x.edge)) + "</div>" : "") +
+      (x.qb ? '<div class="flag">QB check: ' + esc(x.qb) + "</div>" : "") + availBox(x) + (x.edge && !x.plain ? '<div class="edge">' + esc(pretty(x.edge)) + "</div>" : "") +
       "</div></details></article>";
   }
   // Dec 21 2026: under an NBA bet, how this kind of bet is doing: the groups it falls in (Back the Sim) and the setup's season
