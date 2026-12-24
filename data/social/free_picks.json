@@ -178,5 +178,61 @@
    "ig": "17969419809210334"
   },
   "result_at": "2026-12-23T06:28:05.017281+00:00"
+ },
+ {
+  "date": "2026-12-23",
+  "sport": "cfb",
+  "card": "2026-w17",
+  "id": "401915245-spread-away",
+  "game": "Stanford @ Oregon State",
+  "pick": "Stanford +1.25",
+  "market": "Spread",
+  "stars": 3,
+  "stake": 0.5,
+  "price": -110,
+  "setups": [
+   "Bowl Continuity"
+  ],
+  "kickoff": "2026-12-23T19:30:00",
+  "result": null,
+  "units": null,
+  "final": "",
+  "posted": {
+   "x": "2135889165174661550",
+   "ig": "17959449519324157"
+  },
+  "how": "chosen",
+  "spec": {
+   "pal": "charcoal",
+   "tip": "7:30 PM ET tip",
+   "why": "A proven edge, but QB check on this game.",
+   "away": "Stanford",
+   "date": "Wed Dec 23",
+   "home": "Oregon St",
+   "pick": "Stanford +1.25",
+   "sport": "NCAAF",
+   "stars": 3,
+   "tiles": [
+    [
+     "OUR LINE",
+     "STAN +9"
+    ],
+    [
+     "MARKET",
+     "STAN +1.25"
+    ],
+    [
+     "EDGE",
+     "7.8 PTS"
+    ]
+   ],
+   "awayAb": "STAN",
+   "homeAb": "ORST",
+   "awayCol": "#8c1515",
+   "homeCol": "#dc4405",
+   "neutral": false
+  },
+  "text_x": "\ud83c\udfc8 GTE FREE PLAY \u00b7 Wed Dec 23\n\nStanford +1.25\nStanford @ Oregon St \u00b7 7:30 PM ET\n\nA proven edge, but QB check on this game.\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
+  "posted_at": "2026-12-24T00:04:09.179738+00:00"
  }
 ]
