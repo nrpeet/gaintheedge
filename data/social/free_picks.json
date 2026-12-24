@@ -194,9 +194,9 @@
    "Bowl Continuity"
   ],
   "kickoff": "2026-12-23T19:30:00",
-  "result": null,
-  "units": null,
-  "final": "",
+  "result": "W",
+  "units": 0.45,
+  "final": "50\u201335",
   "posted": {
    "x": "2135889165174661550",
    "ig": "17959449519324157"
@@ -233,6 +233,11 @@
    "neutral": false
   },
   "text_x": "\ud83c\udfc8 GTE FREE PLAY \u00b7 Wed Dec 23\n\nStanford +1.25\nStanford @ Oregon St \u00b7 7:30 PM ET\n\nA proven edge, but QB check on this game.\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
-  "posted_at": "2026-12-24T00:04:09.179738+00:00"
+  "posted_at": "2026-12-24T00:04:09.179738+00:00",
+  "result_posted": {
+   "x": "2135988652383564005",
+   "ig": "18182591971483510"
+  },
+  "result_at": "2026-12-24T06:39:24.631228+00:00"
  }
 ]
