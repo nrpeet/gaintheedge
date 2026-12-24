@@ -1429,7 +1429,7 @@
         (r.n ? '<div class="fl">Backtest ' + r.w + "–" + r.l + " (" + pct(r.rate) + ") over " + r.n + (r.leg ? " legs" : " games") + (honestOf(sheetSetup(s.name)) ? " · honest rate " + pct(honestOf(sheetSetup(s.name))) : "") + "</div>" : s.backtest ? '<div class="fl">Backtest ' + esc(s.backtest) + "</div>" : "") +
         (s.note ? '<div class="fl">' + esc(s.note) + "</div>" : "") + "</div>";
     }).join("");
-    var splits = (function () { var ps = pickSide(x), S = x.away && x.home ? splitsOf(x.away, x.home) : null; var c = ps && S ? splitChip(S, ps.mkt, ps.side) : ""; return c ? '<div class="spl-pick">' + c + "<small>" + esc(splitBooks(S).map(function (y) { return (BOOK[y[0]] || { n: y[0] }).n; }).join(" + ") + " splits" + (S.taken ? " · " + S.taken : "")) + "</small></div>" : ""; })();
+    var splits = (function () { var ps = pickSide(x), S = x.away && x.home ? splitsOf(x.away, x.home) : null; var c = ps && S ? splitChip(S, ps.mkt, ps.side) + holdChip(S, mvFor(x), ps.mkt, shortName(x.away) || x.away, shortName(x.home) || x.home) : ""; return c ? '<div class="spl-pick">' + c + "<small>" + esc(splitBooks(S).map(function (y) { return (BOOK[y[0]] || { n: y[0] }).n; }).join(" + ") + " splits" + (S.taken ? " · " + S.taken : "")) + "</small></div>" : ""; })();
     var alerts = (rt.low ? '<div class="alert"><b>⚠ Low sample · Low trust</b><span>' + rt.n + " backtested games · capped at " + u(LOW_STAKE) + "u</span></div>" : "") +
       (conflict ? '<div class="alert warn"><b>⇄ Opposite side also listed</b><span>' + esc(pretty(conflict.pick)) + " · bet one side only</span></div>" : "") +
       (rt.benched === "lost" ? '<div class="alert warn"><b>⇄ Benched: other side is stronger</b><span>Playing ' + esc(pretty(rt.vs.pick)) + "</span></div>" : "") +
@@ -2516,7 +2516,8 @@
     var m = /([+-]?\d+(?:\.\d+)?)$/.exec(a.pick || ""), line = m ? +m[1] : (/ PK$/.test(a.pick || "") ? 0 : null);
     if (s && s.status === "final" && line != null) { var c = (+s.home - +s.away) + line; res = c > 0 ? '<span class="res W">\u2713 Won</span>' : c < 0 ? '<span class="res L">\u2717 Lost</span>' : '<span class="res P">Push</span>'; }
     return '<div class="pickbar" title="' + esc(a.backtest || "") + '"><div><span class="stars">' + "\u2605".repeat(a.stars) + '</span><b>' + esc(a.name) + "</b><i>Bet " + esc(a.pick) + " \u00b7 " + a.stake + "u \u00b7 tracking</i>" +
-      "<small>" + esc(a.why) + "</small>" + angleNumber(g, line) + "</div>" + res + "</div>";
+      "<small>" + esc(a.why) + "</small>" + (a.dir ? '<div class="tt-dir ' + esc(a.dir) + '"><b>' + (a.dir === "west" ? "\u2190 Flew west" : "Flew east \u2192") + "</b><span>" +
+        esc(a.rec || "") + " in this spot since 2020-21 \u00b7 " + esc(a.note || "") + "</span></div>" : "") + angleNumber(g, line) + "</div>" + res + "</div>";
   }
   // Combo watch: the combined model's most confident ~5% of games. Paper until Nov 8 2026, a 0.5u bet since Nov 9
   function comboBar(g) {
@@ -3890,7 +3891,7 @@
         var hist = isFootball() && historyFor(m.away, m.home), noH2h = !h || h.err || !(h.rows || []).length;
         var h2h = (noH2h && hist ? "" : h2hHtml(m.away, m.home, h)) + (hist ? '<div class="panel" style="margin-top:16px">' + historyHtml(hist) + "</div>" : "");
         return '<div class="gx-page">' + gxVerdict(m, gx, sj) + gxNav() +
-          gxTier("t-call", "The call") + gxRead(m, gx, sj) + ourNumberHtml(m.away, m.home) + gxBoard(gx) + gxMoveHtml(gx) + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home)) +
+          gxTier("t-call", "The call") + gxRead(m, gx, sj) + ourNumberHtml(m.away, m.home) + gxBoard(gx) + gxMoveHtml(gx) + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home), mvGame(m)) +
           gxTier("t-why", "Why") +
           gxFold("edge", "Who has the edge", gxSumEdge(gx.g), edgesHtml(m.away, m.home)) +
           gxFold("others", "Other models vs Vegas", gxSumOthers(gx), gxOthers(gx, sj)) +
@@ -3910,7 +3911,7 @@
         var g0 = slateGame(m.away, m.home) || { away: m.away, home: m.home, kickoff: m.kickoff }, sj0 = isFootball() && m.eid ? gxSum(m.eid) : null;
         var kk = (parseET(m.kickoff || g0.kickoff) || {}).utc, played = kk && kk < Date.now() - 4 * 3600000;   // Nov 17 2026 (NFL audit)
         return '<div class="gx-page">' + gvVerdict(m) + gxNav() +
-          gxTier("t-call", "The call") + ourNumberHtml(m.away, m.home) + (isCBB() ? anglesHtml(g0.report, m.away, m.home) : "") + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home)) +
+          gxTier("t-call", "The call") + ourNumberHtml(m.away, m.home) + (isCBB() ? anglesHtml(g0.report, m.away, m.home) : "") + splitsPanel(m.away, m.home, abbr(m.away), abbr(m.home), mvGame(m)) +
           gxTier("t-why", "Why") +
           gxFold("edge", "Who has the edge", "How the two teams compare, and the matchups that matter", edgesHtml(m.away, m.home), true) +
           gxFold("lineups", isCBB() ? "Projected starting fives" : "Projected starters", played ? "Today\u2019s depth chart, not who started this game" : "From each team\u2019s last game, injuries applied", lu) +
@@ -4075,10 +4076,25 @@
     function cell(l, v, sub) { return '<div class="on-c"><i>' + l + "</i><b>" + v + "</b>" + (sub ? "<small>" + sub + "</small>" : "") + "</div>"; }
     var bets = angleBar(g) + vkBar(g) + mkBar(g) + comboBar(g) + ivBar(g);
     return '<div class="panel mu-our"><h3>Our number</h3><div class="on-g">' +
-      cell("Our line", esc(favTxt(g, g.our_spread)), "Vegas " + esc(favTxt(g, g.mkt_spread)) + (g.sim_spread != null && g.sim_spread !== g.our_spread ? " · simulator " + esc(favTxt(g, g.sim_spread)) : "")) +
+      cell(g.mm_spread != null ? "Our line \u00b7 11 AM" : "Our line", esc(favTxt(g, g.our_spread)), "Vegas " + esc(favTxt(g, g.mkt_spread)) + (g.sim_spread != null && g.sim_spread !== g.our_spread ? " · simulator " + esc(favTxt(g, g.sim_spread)) : "")) +
       cell("Our total", g.our_total == null ? "—" : g.our_total.toFixed(1), "Vegas " + (g.mkt_total == null ? "—" : g.mkt_total.toFixed(1))) +
       cell("Win chance", pH == null ? "—" : esc(pH >= .5 ? H : A) + " " + Math.round(100 * Math.max(pH, 1 - pH)) + "%", pH == null ? "" : "fair moneyline " + esc(pH >= .5 ? H : A) + " " + fairML(Math.max(pH, 1 - pH))) + "</div>" +
-      (bets ? '<div class="nb-bets">' + bets + "</div>" : '<p class="note">No pick on this game.</p>') + resultLine(g) + "</div>";
+      sinceMorning(g) + (bets ? '<div class="nb-bets">' + bets + "</div>" : '<p class="note">No pick on this game.</p>') + resultLine(g) + "</div>";
+  }
+  // Dec 23 2026 (owner): our line is the morning market model, set from the 11 AM line before lineup news. When Vegas has
+  // moved since then, say how far and what news came in after 11 AM (the game's lineup changes, with their times).
+  function sinceMorning(g) {
+    if (g.mm_spread == null || g.morn_spread == null || g.mkt_spread == null) return "";
+    var d = g.mkt_spread - g.morn_spread; if (Math.abs(d) < 1) return "";
+    var to = d < 0 ? g.home_abbr : g.away_abbr, day = null;
+    try { day = new Date(g.tip).toLocaleDateString("en-US", { timeZone: "America/New_York" }); } catch (e) { day = null; }
+    var news = (g.changes || []).filter(function (c) {
+      if (!c || !c.ts) return false;
+      var t = new Date(c.ts), et = t.toLocaleString("en-US", { timeZone: "America/New_York", hour12: false, hour: "2-digit" });
+      return (!day || t.toLocaleDateString("en-US", { timeZone: "America/New_York" }) === day) && +et >= 11;
+    }).slice(0, 3).map(function (c) { return (c.t ? c.t + ": " : "") + c.text; });
+    return '<div class="since-am"><b>Since 11 AM</b> Vegas moved ' + Math.abs(d).toFixed(1) + " toward " + esc(to) + " (" + esc(favTxt(g, g.morn_spread)) + " \u2192 " + esc(favTxt(g, g.mkt_spread)) + ")" +
+      (news.length ? ". News since then: " + esc(news.join("; ")) : "") + ". Our line was set at 11 AM, before that news; the simulator already includes tonight\u2019s lineups.</div>";
   }
   function nbaSumSim(g) { var d = g.dist, pH = g.our_home_win; return (pH != null ? esc(pH >= .5 ? g.home_abbr : g.away_abbr) + " wins " + Math.round(100 * Math.max(pH, 1 - pH)) + "% of sims" : "10,000 simulated games") + (d && d.close != null ? " · " + Math.round(d.close * 100) + "% decided by 5 or less" : ""); }
   function nbaSumOut(g) { var n = []; [[g.away_abbr, g.away_out, g.away_players], [g.home_abbr, g.home_out, g.home_players]].forEach(function (x) { var o = (x[1] || []).length, q = (x[2] || []).filter(function (p) { return p.q; }).length; if (o || q) n.push(x[0] + " " + (o ? o + " out" : "") + (o && q ? ", " : "") + (q ? q + " questionable" : "")); }); return n.length ? esc(n.join(" · ")) : "Nobody on the injury report"; }
@@ -4483,7 +4499,85 @@
     }
     function para(x, X0, Y0, w, h, sk) { x.beginPath(); x.moveTo(X0 + sk, Y0); x.lineTo(X0 + w + sk, Y0); x.lineTo(X0 + w - sk, Y0 + h); x.lineTo(X0 - sk, Y0 + h); x.closePath(); }
 
+    // Dec 24 2026: the new look (the share-card ticket): the picked team's colour band with the pick, then the numbers on dark.
+    // Totals get both teams' colours. A result gets a big WON / LOST / PUSH stamp and the final score.
+    function drawV3(cv, d) {
+      cv.width = W; cv.height = H;
+      var x = cv.getContext("2d"), L = 76, R = W - 76, BG = "#141110", CARD = "#1d1916", LINE = "rgba(255,255,255,.10)", TX = "#f4efe9", TX2 = "#a59c92";
+      C = PALS[d.pal] || PALS.navy; var ACC = C.acc;
+      var rs = d.result && d.result.res, total = !d.tc && !d.pickAb;
+      var tc = d.tc || lift(d.homeCol, 0.18), light = !!d.light && !total, ink = light ? "#13110f" : "#ffffff", ink2 = light ? "rgba(19,17,15,.72)" : "rgba(255,255,255,.80)";
+      x.textBaseline = "alphabetic"; x.fillStyle = BG; x.fillRect(0, 0, W, H);
+      var bandH = 760;
+      // band: the picked team's colour (a total: both teams', split on a slant)
+      x.save(); x.beginPath(); x.rect(0, 0, W, bandH); x.clip();
+      if (total) {
+        x.fillStyle = lift(d.awayCol, 0.16); x.fillRect(0, 0, W, bandH);
+        x.fillStyle = lift(d.homeCol, 0.16); x.beginPath(); x.moveTo(W * 0.62, 0); x.lineTo(W, 0); x.lineTo(W, bandH); x.lineTo(W * 0.38, bandH); x.closePath(); x.fill();
+        x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 0, W, bandH);
+      } else { x.fillStyle = tc; x.fillRect(0, 0, W, bandH); }
+      var wm = d.pickAb || (/^under/i.test(d.pick) ? "UNDER" : "OVER");
+      x.globalAlpha = 0.15; x.fillStyle = d.c2 && !total ? d.c2 : ink; font(x, 900, wm.length > 4 ? 300 : 400, DISP); x.textAlign = "right"; x.fillText(wm, W + 24, bandH + 70); x.textAlign = "left"; x.globalAlpha = 1;
+      if (C.snow) { var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
+        x.fillStyle = "#ffffff"; for (var f = 0; f < 70; f++) { x.globalAlpha = 0.10 + rnd() * 0.3; x.beginPath(); x.arc(rnd() * W, rnd() * bandH, 1.5 + rnd() * 3, 0, 6.2832); x.fill(); } x.globalAlpha = 1; }
+      x.restore();
+      // wordmark + date
+      font(x, 900, 54, DISP, true); var wx = L;
+      function word(t, col) { x.fillStyle = col; x.fillText(t, wx, 108); wx += x.measureText(t).width; }
+      word("GAIN", ink); x.save(); x.fillStyle = light ? "#13110f" : ACC; x.transform(1, 0, -0.32, 1, 0, 0); x.fillRect(wx + 14 + 108 * 0.32, 68, 11, 44); x.restore(); wx += 50;
+      word("THE ", ink); word("EDGE", ink);
+      font(x, 700, 24, BODY); x.fillStyle = ink2; spaced(x, (d.sport + "  \u00b7  " + d.date).toUpperCase(), R, 104, 2.5, "right");
+      // the Free Play pill
+      var pill = d.result ? "FREE PLAY \u00b7 RESULT" : "FREE PLAY OF THE DAY";
+      font(x, 800, 26, BODY); var pw = x.measureText(pill).width + 26 * 0.09 * pill.length + 44;
+      x.fillStyle = light ? "#13110f" : "rgba(0,0,0,.30)"; roundRect(x, L, 150, pw, 56, 28); x.fill();
+      x.fillStyle = light ? "#ffffff" : "#ffffff"; spaced(x, pill, L + 22, 187, 2.4, "left");
+      var y = 290;
+      if (d.stars && !rs) { font(x, 700, 44, BODY); var st = ""; for (var k = 0; k < 5; k++) st += k < d.stars ? "\u2605" : "\u2606"; x.fillStyle = light ? "#13110f" : "#ffd35a"; x.fillText(st, L, y); y += 26; }
+      // the pick
+      var pk = d.pick.toUpperCase(), ppx = fit(x, pk, 900, 230, 96, DISP, false, R - L);
+      x.fillStyle = ink; x.fillText(pk, L - 4, y + ppx * 0.86); y += ppx * 0.86 + 64;
+      font(x, 600, 38, BODY); x.fillStyle = ink; x.fillText(d.away + (d.neutral ? " vs " : " @ ") + d.home, L, y); y += 54;
+      if (d.result) { font(x, 700, 34, BODY); x.fillStyle = ink2; x.fillText("Final " + d.awayAb + " " + d.result.away + ", " + d.homeAb + " " + d.result.home, L, y); }
+      else if (d.tip) { font(x, 500, 32, BODY); x.fillStyle = ink2; x.fillText(d.tip, L, y); }
+      // result: the same tag as the site's tickets, a WON tag in neon green (LOST / PUSH plain and dark)
+      if (rs) {
+        var lab = rs === "W" ? "WON" : rs === "L" ? "LOST" : "PUSH", ty0 = y + 34, th0 = 84;
+        font(x, 900, 64, DISP); var tw0 = x.measureText(lab).width + 80;
+        x.save();
+        if (rs === "W") { x.shadowColor = "rgba(57,255,20,.85)"; x.shadowBlur = 36; x.fillStyle = "#39ff14"; }
+        else x.fillStyle = rs === "L" ? "rgba(0,0,0,.42)" : "rgba(0,0,0,.30)";
+        para(x, L + 10, ty0, tw0, th0, 12); x.fill(); x.restore();
+        x.fillStyle = rs === "W" ? "#031a00" : "#ffffff"; x.fillText(lab, L + 44, ty0 + th0 * 0.78);
+      }
+      // dark half: the numbers
+      y = bandH + 74;
+      font(x, 800, 24, BODY); x.fillStyle = ACC; spaced(x, d.result ? "HOW IT LANDED" : "OUR NUMBER", L, y, 3, "left"); y += 26;
+      var tiles = d.result ? [["FINAL", d.result.final], [d.result.byLabel || (rs === "L" ? "MISSED BY" : rs === "P" ? "LANDED ON" : "COVERED BY"), d.result.by], ["FREE PLAY RECORD", d.result.record]]
+        : (d.tiles || [["OUR LINE", d.ours], ["MARKET", d.market], ["EDGE", d.edge]]);
+      var gap = 18, cw = (R - L - gap * 2) / 3;
+      tiles.forEach(function (c, i) {
+        var X = L + i * (cw + gap);
+        x.fillStyle = CARD; roundRect(x, X, y, cw, 150, 20); x.fill(); x.strokeStyle = LINE; x.lineWidth = 2; roundRect(x, X, y, cw, 150, 20); x.stroke();
+        font(x, 700, 20, BODY); x.fillStyle = TX2; spaced(x, String(c[0] || "").toUpperCase(), X + 22, y + 44, 2.2, "left");
+        var v = String(c[1] == null || c[1] === "" ? "\u2014" : c[1]); fit(x, v, 900, 62, 30, DISP, false, cw - 40);
+        x.fillStyle = d.result && i === 1 ? (rs === "W" ? "#39ff14" : rs === "L" ? "#ef4444" : TX) : !d.result && i === 2 ? "#43d17a" : TX;
+        x.fillText(v, X + 22, y + 118);
+      });
+      y += 150 + 62;
+      if (d.why) {
+        font(x, 800, 24, BODY); x.fillStyle = ACC; spaced(x, d.result ? "WHY WE PICKED IT" : "WHY THIS PICK", L, y, 3, "left"); y += 50;
+        font(x, 500, 34, BODY); x.fillStyle = TX; wrap(x, d.why, R - L, 3).forEach(function (l, i) { x.fillText(l, L, y + i * 46); });
+      }
+      // footer
+      var fy = H - 56;
+      font(x, 900, 40, DISP, true); x.fillStyle = TX; x.fillText("GAINTHEEDGE.IO", L, fy);
+      font(x, 600, 19, BODY); x.fillStyle = "#6f665d"; x.textAlign = "right"; x.fillText("21+ \u00b7 Gamble responsibly \u00b7 1-800-GAMBLER", R, fy - 2); x.textAlign = "left";
+      x.fillStyle = ACC; x.fillRect(0, H - 14, W * 0.22, 14); x.fillRect(W * 0.23, H - 14, W * 0.01, 14);
+      return cv;
+    }
     function draw(cv, d) {
+      if (d.look !== "classic") return drawV3(cv, d);
       cv.width = W; cv.height = H;
       var x = cv.getContext("2d"), aC = lift(d.awayCol, 0.30), hC = lift(d.homeCol, 0.30);
       x.textBaseline = "alphabetic";
@@ -4631,8 +4725,14 @@
     var lab = norm(si.label || (x.pick || "").replace(/\s[-+−]?\d.*$/, ""));
     if (rep) ["spot", "market", "form", "out", "matchup", "number"].some(function (k) { var a = rep[k]; if (a && a.lean && a.text && (norm(a.lean) === lab || norm(ab(a.lean)) === lab)) { why = a.text; return true; } return false; });
     if (!why && x.signal && x.signal.reason) why = x.signal.reason + ".";
+    // Dec 24 2026 (owner: the Free Play should match the new look): the picked team's colours for the ticket band
+    var pickTeam = si.kind === "total" || /^(over|under)\b/i.test(String(x.pick || "")) ? null :
+      (si.label && norm(si.label) === norm(home)) || norm(String(x.pick || "")).indexOf(norm(home)) === 0 ? home :
+      (si.label && norm(si.label) === norm(away)) || norm(String(x.pick || "")).indexOf(norm(away)) === 0 ? away : null;
+    var th = pickTeam ? teamHex(pickTeam) : null;
     return { sport: S, date: date, away: shortName(away) || away, home: shortName(home) || home, awayAb: ab(away), homeAb: ab(home),
-      awayCol: col(away), homeCol: col(home), neutral: !!x.neutral, tip: tip, pick: pretty(x.pick).replace(/-(?=\d)/g, MIN), stars: rated(x).stars || 0, tiles: tiles, why: why };
+      awayCol: col(away), homeCol: col(home), neutral: !!x.neutral, tip: tip, pick: pretty(x.pick).replace(/-(?=\d)/g, MIN), stars: rated(x).stars || 0, tiles: tiles, why: why,
+      look: LOOK3 ? "v3" : "classic", pickAb: pickTeam ? ab(pickTeam) : "", tc: th ? th.c : null, c2: th ? th.c2 : null, light: th ? !!th.light : false };
   }
   function potdCaptions(s, x) {
     var em = /NBA|NCAAB/.test(s.sport) ? "🏀" : "🏈", t = s.tiles || [], tag = function (n) { return "#" + String(n || "").replace(/[^A-Za-z0-9]/g, ""); };
@@ -5486,16 +5586,66 @@
     var cf = ["spread", "total"].map(function (m) { var c = splitConflict(S, m); return c ? '<span class="spl-dot warn">\u26a0 Books disagree' + (m === "total" ? " (total)" : "") + "</span>" : ""; }).join("");
     return '<details class="gt-spl"><summary>Splits &amp; handle ' + cf + dots.join("") + "</summary>" + body + "</details>";
   }
-  function splitsPanel(away, home, aAb, hAb) {          // the game page
+  function splitsPanel(away, home, aAb, hAb, mv) {      // the game page (mv: the line box's data, for Book holding)
     var S = splitsOf(away, home);
     if (!S) return '<div class="panel spl-panel"><h3>Betting splits &amp; handle</h3><p class="note">No betting splits for this game yet. DraftKings and Circa splits are added on game days when they\u2019re available.</p></div>';
     var cols = splitBooks(S).map(function (x) {
       return '<div class="spl-col"><div class="spl-book">' + bookTag(x[0]) + "<small>" + esc(x[1].taken || "") + "</small></div>" + splitBars(x[1], "spread", aAb, hAb) + splitBars(x[1], "total", "Over", "Under") + "</div>";
     }).join("");
     var cfl = ["spread", "total"].map(function (m) { var c = splitConflict(S, m); return c ? '<div class="spl-warn">\u26a0 <b>The books disagree on the ' + m + ":</b> DraftKings\u2019 bigger bets are on " + esc(sideName(c.dk, aAb, hAb)) + ", Circa\u2019s on " + esc(sideName(c.circa, aAb, hAb)) + ".</div>" : ""; }).join("");
-    return '<div class="panel spl-panel"><h3>Betting splits &amp; handle</h3>' + cfl + '<div class="spl-cols">' + cols + "</div>" + trackerLine() +
+    return '<div class="panel spl-panel"><h3>Betting splits &amp; handle</h3>' + (mv ? holdPanel(S, mv, away, home) : "") + cfl + '<div class="spl-cols">' + cols + "</div>" + trackerLine() +
       '<p class="note"><b>Tickets</b> = share of bets placed; <b>Money</b> = share of dollars (the handle). <b>Bigger bets</b> = the money share is 10+ points above the ticket share: fewer, bigger bets on that side. It doesn\u2019t tell us who placed them; people call it \u201csharp money,\u201d but it isn\u2019t proof of professional bettors. <b>Public heavy</b> = 65%+ of tickets without the money. Circa takes bigger, sharper bets than DraftKings, so a Circa bigger-bets signal may carry more weight; small Circa games can show 100%/0% from a handful of bets. Context, not a pick: our tests found splits alone don\u2019t beat the line.</p></div>';
   }
+  // ---------- Book holding (Dec 23 2026, owner's idea; information only until it has a graded record) ----------
+  // 70%+ of DraftKings' tickets on one side, and neither DraftKings nor Pinnacle has moved half a point off its opening line:
+  // the book is taking the public's money at its number instead of moving. Circa is left out (its splits are a handful of bets).
+  var HOLD = { tix: 70, line: 0.5 };
+  function holdRead(S, mv, mkt) {
+    var R = S && (S.books ? S.books.DK : ((S.book || "DK") === "DK" ? S : null)); if (!R || !mv) return null;
+    var r = splitRead(R, mkt); if (!r) return null;
+    var side = null; r.sides.forEach(function (k) { if (r[k].t != null && r[k].t >= HOLD.tix) side = k; });
+    if (!side) return null;
+    var pin = mv.pin || {}, pairs = mkt === "total" ? [mv.tot, pin.tot] : [mv.sp && mv.sp[1], pin.sp && pin.sp[1]];
+    var have = pairs.filter(function (p) { return p && p[0] != null && p[1] != null; });
+    if (!have.length) return null;
+    if (have.some(function (p) { return Math.abs(p[1] - p[0]) >= HOLD.line; })) return null;
+    var open = have[0][0];
+    return { side: side, t: r[side].t, m: r[side].m, open: open, books: have.length === 2 ? "DraftKings and Pinnacle" : (pin.sp || pin.tot) && have[0] === pairs[1] ? "Pinnacle" : "DraftKings" };
+  }
+  function holdText(h, mkt, aAb, hAb) {
+    var who = sideName(h.side, aAb, hAb), ln = mkt === "total" ? u(h.open) : (h.side === "home" ? sp1(h.open) : sp1(-h.open));
+    return { who: who, line: ln, money: h.m != null ? Math.round(h.m) : null };
+  }
+  function sp1(v) { return v == null ? "" : Math.abs(v) < .05 ? "PK" : (v > 0 ? "+" : MIN) + u(Math.abs(v)); }
+  var HOLD_ICO = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="3" y="7" width="10" height="7" rx="1.6" fill="currentColor"/><path d="M5.2 7V5.2a2.8 2.8 0 0 1 5.6 0V7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>';
+  function holdCard(h, mkt, aAb, hAb, full) {
+    var t = holdText(h, mkt, aAb, hAb), tot = mkt === "total";
+    var ln = tot ? t.who + " " + t.line : abbrOf(t.who) + " " + t.line;
+    function stat(k, v, w, sub) {
+      return '<div class="hold-s"><i>' + k + "</i><b>" + v + "</b>" + (w != null ? '<span class="hold-bar"><em style="width:' + Math.max(0, Math.min(100, w)) + '%"></em></span>' : '<span class="hold-sub">' + sub + "</span>") + "</div>";
+    }
+    var head = '<div class="hold-h"><span class="hold-ico">' + HOLD_ICO + '</span><b>Book holding' + (tot ? " \u00b7 total" : "") + '</b><span class="hold-tag">Tracking</span></div>';
+    var lead = '<p class="hold-lead">' + (tot ? "The public is on the " + esc(t.who) : "The public is on " + esc(t.who)) + ". The book won\u2019t move.</p>";
+    var stats = '<div class="hold-g">' + stat("Tickets", Math.round(h.t) + "%", h.t) + (t.money != null ? stat("Money", t.money + "%", t.money) : "") +
+      stat("Line", esc(ln), null, "no move since the open").replace('class="hold-s"', 'class="hold-s ln"') + "</div>";
+    var foot = full ? '<p class="hold-f">' + esc(h.books) + (h.books.indexOf(" and ") > 0 ? " are both" : " is") + " still at the opening number. When the tickets pile up and the line stays put, the book is happy taking that money. " +
+      "Information only: we\u2019re grading every flagged game before it becomes a bet signal.</p>" : "";
+    return '<div class="hold' + (full ? " full" : "") + '" title="70%+ of DraftKings tickets on one side, and the line hasn\u2019t moved half a point since the open">' + head + lead + stats + foot + "</div>";
+  }
+  function holdChip(S, mv, mkt, aAb, hAb) {          // pick card (compact)
+    var h = holdRead(S, mv, mkt); return h ? holdCard(h, mkt, aAb, hAb, false) : "";
+  }
+  function holdPanel(S, mv, aAb, hAb) {               // the game page's splits panel (full)
+    return ["spread", "total"].map(function (mkt) { var h = holdRead(S, mv, mkt); return h ? holdCard(h, mkt, aAb, hAb, true) : ""; }).join("");
+  }
+  function mvGame(m) {                     // the game page: the game's own line data, else the line data on one of its picks
+    var r = null; try { r = mvFor(m); } catch (e) { r = null; }
+    if (r && (r.sp || r.tot || r.pin)) return r;
+    var B = ((state.data || {}).bets || []).filter(function (b) { return b.away === m.away && b.home === m.home && b.mv; });
+    return B.length ? mvFor(B[0]) : r;
+  }
+  function abbrOf(nm) { try { return abbr(nm) || nm; } catch (e) { return nm; } }
+
   function splitConflict(S, mkt) {         // DraftKings and Circa sharp on OPPOSITE sides
     var B = {}; splitBooks(S).forEach(function (x) { var r = splitRead(x[1], mkt); B[x[0]] = r && r.sharp; });
     return B.DK && B.CIRCA && B.DK !== B.CIRCA ? { dk: B.DK, circa: B.CIRCA } : null;
