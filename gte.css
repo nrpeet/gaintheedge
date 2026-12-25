@@ -2052,5 +2052,7 @@ html.v3 .t3-showall { display: block; width: 100%; margin-top: 12px; min-height:
 .tt-dir span { color: var(--ink-2); }
 .since-am { margin: 10px 0 2px; padding: 9px 12px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 7%, var(--card-2)); border: 1px solid color-mix(in srgb, var(--accent) 30%, var(--line)); font-size: 13.5px; line-height: 1.45; color: var(--ink-2); }
 .since-am b { color: var(--ink); margin-right: 4px; }
-/* Dec 24 2026 (owner): a win should jump off the ticket: the WON tag in neon green */
-html.v3 .t3-sub .res.W, html.v3 .t3r .res.W, html.v3 .res.W { background: #39ff14; color: #031a00; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; box-shadow: 0 0 0 1px rgba(57,255,20,.9), 0 0 14px rgba(57,255,20,.75), 0 0 28px rgba(57,255,20,.35); text-shadow: none; }
+/* Dec 24 2026 (owner): WON, minimal but loud: a dark pill, a thin neon ring, neon text */
+html.v3 .res.W { background: rgba(0,0,0,.42) !important; color: #39ff14 !important; font-weight: 800; letter-spacing: .02em; border-radius: 999px; clip-path: none !important; box-shadow: inset 0 0 0 1.5px #39ff14; padding: 5px 13px; text-transform: uppercase; }
+html.v3 .res.W::before { content: "\2713"; margin-right: 6px; }
+html.v3 .res.L { background: rgba(0,0,0,.42) !important; color: #fff !important; border-radius: 999px; clip-path: none !important; box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); padding: 5px 13px; }
