@@ -47,7 +47,8 @@
     if (k.tba) return new Date(Date.UTC(k.y, k.mo - 1, k.d, 12)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" }) + " · time TBA";
     return new Date(k.utc).toLocaleString("en-US", { weekday: "short", hour: "numeric", minute: "2-digit" });
   }
-  function sportLbl() { return state.sport === "nfl" ? "NFL" : state.sport === "cbb" ? "College basketball" : "College football"; }
+  function sportLbl() { return state.sport === "nfl" ? "NFL" : state.sport === "nba" ? "NBA" : state.sport === "cbb" ? "College basketball" : "College football"; }   // Dec 24 2026: NBA was missing
+  function bookNm(b) { return String(b || "").replace(/draft\s*kings/i, "DraftKings"); }
   function cbbNew() { return state.sport === "cbb" && !!(state.data && state.data.bets); }
   function perLbl(p) { return state.sport === "cbb" ? (p > 2 ? "OT" : "H" + p) : (p > 4 ? "OT" : "Q" + p); }
   function dayShort(id) { var d = new Date(String(id) + "T12:00:00Z"); return isNaN(d) ? String(id) : d.toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" }); }
@@ -789,7 +790,7 @@
     var BG = "#141110", CARD = "#1d1916", LINE = "rgba(255,255,255,.10)", TX = "#f4efe9", TX2 = "#a59c92", ACC = "#ff6b2c";
     x.fillStyle = BG; x.fillRect(0, 0, W, H);
     // ---- the team-colour band
-    var bandH = 700;
+    var bandH = sp.result ? 680 : 590;          // Dec 24 2026: one compact band for every card (share and Free Play); room for the result pill
     x.fillStyle = tc; x.fillRect(0, 0, W, bandH);
     x.save(); x.beginPath(); x.rect(0, 0, W, bandH); x.clip();
     if (logo) { x.globalAlpha = 0.20; x.drawImage(logo, W - 520, bandH - 470, 560, 560); x.globalAlpha = 1; }
@@ -801,33 +802,45 @@
     function word(t, col) { x.fillStyle = col; x.fillText(t, wx, 108); wx += x.measureText(t).width; }
     word("GAIN", ink); x.save(); x.fillStyle = sp.light ? "#13110f" : ACC; x.transform(1, 0, -0.32, 1, 0, 0); x.fillRect(wx + 14 + 108 * 0.32, 68, 11, 44); x.restore(); wx += 50;
     word("THE ", ink); word("EDGE", sp.light ? "#13110f" : ACC);
-    x.font = "700 26px " + SH_B; x.fillStyle = ink2; x.fillText(sp.eyebrow.toUpperCase(), L, 178);
-    var y = 250;
+    x.font = "700 26px " + SH_B; x.fillStyle = ink2; x.fillText(sp.eyebrow.toUpperCase(), L, 168);
+    var y = 236;
     if (sp.stars || sp.setup) {
       x.font = "700 40px " + SH_B; var st = ""; for (var k = 0; k < 5; k++) st += k < (sp.stars || 0) ? "\u2605" : "\u2606";
       x.fillStyle = sp.light ? "#13110f" : "#ffd35a"; if (sp.stars) x.fillText(st, L, y); var sw = sp.stars ? x.measureText(st).width + 18 : 0;
       x.font = "700 32px " + SH_B; x.fillStyle = ink; x.fillText(sp.setup || "", L + sw, y - 4); y += 30;
     }
-    var psz = fitFont(x, sp.pick.toUpperCase(), "900", R - L, 210, 90); x.font = "900 " + psz + "px " + SH_D; x.fillStyle = ink;
+    var psz = fitFont(x, sp.pick.toUpperCase(), "900", R - L, 196, 90); x.font = "900 " + psz + "px " + SH_D; x.fillStyle = ink;
     x.fillText(sp.pick.toUpperCase(), L - 4, y + psz * 0.86); y += psz * 0.86 + 58;
-    x.font = "600 36px " + SH_B; x.fillStyle = ink; x.fillText(sp.matchup || "", L, y); y += 52;
+    x.font = "600 36px " + SH_B; x.fillStyle = ink; x.fillText(sp.matchup || "", L, y); var yM = y; y += 52;
     if (sp.when) { x.font = "500 30px " + SH_B; x.fillStyle = ink2; x.fillText(sp.when, L, y); y += 46; }
-    if (sp.stake) { x.font = "900 64px " + SH_D; x.fillStyle = ink; x.fillText(sp.stake, L, Math.max(y + 46, bandH - 60)); }
-    if (sp.result) {
-      var col = sp.result.cls === "W" ? "#2fd27a" : sp.result.cls === "L" ? "#ff4d5e" : "#98a3bd";
-      x.font = "900 70px " + SH_D; var tw = x.measureText(sp.result.t).width + 64;
-      x.fillStyle = col; x.save(); x.translate(R - tw, bandH - 150); x.beginPath(); x.moveTo(14, 0); x.lineTo(tw, 0); x.lineTo(tw - 14, 92); x.lineTo(0, 92); x.closePath(); x.fill(); x.restore();
-      x.fillStyle = sp.result.cls === "W" ? "#04170c" : "#fff"; x.fillText(sp.result.t, R - tw + 32, bandH - 150 + 72);
+    if (sp.stake) { x.font = "900 72px " + SH_D; x.fillStyle = ink; x.textAlign = "right"; x.fillText(sp.stake, R, yM + 46); x.textAlign = "left"; }
+    if (sp.result) {                     // Dec 24 2026 (owner): minimal but loud: a dark pill, a thin neon ring, neon text
+      var rW = sp.result.cls === "W", rL = sp.result.cls === "L", rt = (rW ? "\u2713 " : rL ? "\u2717 " : "") + sp.result.t;
+      x.font = "800 38px " + SH_B; var pw = x.measureText(rt).width + 60, py = Math.min(y - 6, bandH - 86);
+      x.fillStyle = "rgba(0,0,0,.42)"; roundRect(x, L, py, pw, 68, 34); x.fill();
+      x.strokeStyle = rW ? "#39ff14" : rL ? "rgba(255,255,255,.55)" : "rgba(255,255,255,.35)"; x.lineWidth = 3; roundRect(x, L + 1.5, py + 1.5, pw - 3, 65, 32.5); x.stroke();
+      x.fillStyle = rW ? "#39ff14" : "#ffffff"; x.fillText(rt, L + 30, py + 47);
     }
     // ---- the dark half: price check + line movement
     y = bandH + 70;
     function label(t) { x.font = "800 24px " + SH_B; x.fillStyle = ACC; x.fillText(t.toUpperCase(), L, y); y += 22; }
-    if (sp.price) {
-      label("Price check");
-      var cols = [["Needs", sp.price.need], ["We say", sp.price.p], ["Edge", sp.price.edge]], cw = (R - L) / 3;
-      cols.forEach(function (cc, k) { x.font = "600 24px " + SH_B; x.fillStyle = TX2; x.fillText(cc[0], L + k * cw, y + 28);
-        x.font = "900 58px " + SH_D; x.fillStyle = k === 1 ? "#43d17a" : TX; x.fillText(cc[1], L + k * cw, y + 88); });
-      y += 160;
+    if (sp.price) {                       // Dec 24 2026 (owner): the market's probability next to ours, with room to breathe
+      label("Win probability");
+      var half = (R - L) / 2, GRN = "#43d17a";
+      x.font = "600 24px " + SH_B; x.fillStyle = TX2; x.fillText("Market implies", L, y + 30); x.fillText(sp.price.basis === "setup" ? "We say (setup\u2019s honest rate)" : "We say", L + half, y + 30);
+      x.font = "900 44px " + SH_D; x.fillStyle = TX; x.fillText(sp.price.need, L, y + 82); x.fillStyle = GRN; x.fillText(sp.price.p, L + half, y + 82);
+      y += 122;
+      if (sp.price.nv != null && sp.price.pv != null) {     // one bar, 40% to 70%: where the market is and where we are
+        var lo = 0.40, hi = 0.70, bw = R - L, X = function (v) { return L + bw * Math.max(0, Math.min(1, (v - lo) / (hi - lo))); };
+        x.fillStyle = "rgba(255,255,255,.10)"; roundRect(x, L, y, bw, 16, 8); x.fill();
+        var a0 = X(Math.min(sp.price.nv, sp.price.pv)), a1 = X(Math.max(sp.price.nv, sp.price.pv));
+        x.fillStyle = sp.price.pv >= sp.price.nv ? GRN : "#ff4d5e"; roundRect(x, a0, y, Math.max(16, a1 - a0), 16, 8); x.fill();
+        x.fillStyle = TX; x.fillRect(X(sp.price.nv) - 2, y - 10, 4, 36);
+        x.font = "700 26px " + SH_B; x.fillStyle = sp.price.pv >= sp.price.nv ? GRN : "#ff4d5e"; x.textAlign = "right";
+        x.fillText(sp.price.edge + " edge", R, y + 64); x.textAlign = "left";
+        x.font = "500 22px " + SH_B; x.fillStyle = TX2; x.fillText("White line: what the " + (sp.priceTxt || "price") + " needs to break even", L, y + 62);
+        y += 128;
+      } else y += 10;
     }
     (sp.moves || []).forEach(function (mv, k) {
       if (!k) {
@@ -846,9 +859,11 @@
       seg(mv.sp[0], mv.sp[1], R - 300); seg(mv.ml[0], mv.ml[1], R - 26);
       y += 108;
     });
-    if (!sp.price && !(sp.moves || []).length && sp.why) {     // older cards without numbers: the setup's own reason, not empty space
-      label("Why this pick"); y += 10;
-      x.font = "500 34px " + SH_B; x.fillStyle = TX;
+    var tail = [sp.goodTo, sp.rec].filter(Boolean).join("   \u00b7   "), tailDone = false;
+    if (sp.result && tail) { x.font = "600 28px " + SH_B; x.fillStyle = sp.result.cls === "W" ? "#39ff14" : TX2; x.fillText(tail, L, y + 30); y += 76; tailDone = true; }
+    if (sp.why && ((!sp.price && !(sp.moves || []).length) || (sp.result && sp.fullH))) {     // no numbers, or a Free Play result: the reason, not empty space
+      label(sp.result ? "Why we picked it" : "Why this pick"); y += 10;
+      x.font = (sp.result ? "500 30px " : "500 34px ") + SH_B; x.fillStyle = TX;
       var words = String(sp.why).split(/\s+/), line = "", n = 0;
       for (var wi = 0; wi < words.length && n < 5; wi++) {
         var t = line ? line + " " + words[wi] : words[wi];
@@ -858,9 +873,8 @@
       if (line && n < 5) { y += 48; x.fillText(line, L, y); }
       y += 20;
     }
-    var tail = [sp.goodTo, sp.rec].filter(Boolean).join("   \u00b7   ");
-    if (tail) { x.font = "500 26px " + SH_B; x.fillStyle = TX2; x.fillText(tail, L, y + 30); y += 50; }
-    var Hf = Math.max(1080, Math.min(H, Math.round(y + 190))), c2 = document.createElement("canvas"); c2.width = W; c2.height = Hf;
+    if (tail && !tailDone) { x.font = "500 26px " + SH_B; x.fillStyle = TX2; x.fillText(tail, L, y + 30); y += 50; }
+    var Hf = sp.fullH ? H : Math.max(1080, Math.min(H, Math.round(y + 190))), c2 = document.createElement("canvas"); c2.width = W; c2.height = Hf;
     var z = c2.getContext("2d"); z.drawImage(c, 0, 0, W, Hf, 0, 0, W, Hf);
     z.font = "700 28px " + SH_B; z.fillStyle = TX; z.fillText("gaintheedge.io", L, Hf - 84);
     z.font = "500 22px " + SH_B; z.fillStyle = "#6f665d"; z.fillText("For entertainment and research, not financial advice. 21+.", L, Hf - 50);
@@ -884,21 +898,23 @@
       var th = team && x.market !== "Teaser" ? teamHex(team) : null, ti = team && x.market !== "Teaser" ? teamInfo(team) : null;
       var ab = team ? abbr(team) : x.market === "Teaser" ? "TSR" : (/^under/i.test(x.pick) ? "UNDER" : "OVER"), kl = kickLbl(x);
       var o = x.odds || {}, pc = null;
-      if (o.p != null && x.price != null && !isNaN(+x.price) && !settled(gr.r)) {      // same numbers as the ticket's price check
-        var px = +x.price, need = px > 0 ? 100 / (px + 100) : -px / (-px + 100), ed = 100 * (+o.p - need);
-        pc = { need: pct(need), p: pct(+o.p), edge: (ed >= 0 ? "+" : MIN) + Math.abs(ed).toFixed(1) + "%" };
+      var pp = o.p != null ? +o.p : null, pbasis = "model";
+      if (pp == null) { var hh = honestOf(sheetSetup((x.setups[0] || {}).name)); if (hh != null && hh > 0 && hh < 1) { pp = hh; pbasis = "setup"; } }
+      if (pp != null && x.price != null && !isNaN(+x.price) && !settled(gr.r)) {      // same numbers as the ticket's price check
+        var px = +x.price, need = px > 0 ? 100 / (px + 100) : -px / (-px + 100), ed = 100 * (pp - need);
+        pc = { need: pct(need), p: pct(pp), edge: (ed >= 0 ? "+" : MIN) + Math.abs(ed).toFixed(1) + "%", nv: need, pv: pp, basis: pbasis };
       }
       var moves = [], m = x.market === "Teaser" ? null : mvFor(x), i = side === "home" ? 1 : 0;
       function sp(v) { return v == null ? null : Math.abs(v) < .05 ? "PK" : (v > 0 ? "+" : MIN) + u(Math.abs(v)); }
       function row(book, mm) { if (!mm || !(mm.sp || mm.ml) || !side) return;
         var to = moveTo(mm), say = to < 0 ? "hasn\u2019t moved" : to === i ? "\u25b2 moved our way" : "\u25bc moved against us";
         moves.push({ book: book, team: ab, say: say, sp: mm.sp ? [sp(mm.sp[i][0]), sp(mm.sp[i][1])] : [null, null], ml: mm.ml ? [mm.ml[i][0] == null ? null : price(mm.ml[i][0]), mm.ml[i][1] == null ? null : price(mm.ml[i][1])] : [null, null] }); }
-      if (m) { row("Pinnacle", m.pin); row(m.espn ? (m.book || "DraftKings") : "US books", m); }
+      if (m) { row("Pinnacle", m.pin); row(m.espn ? bookNm(m.book || "DraftKings") : "US books", m); }
       var good = lim && lim.ok && kind && kind !== "price" && lim.steps ? "Good to " + (kind === "spread" ? ab + " " + lineTxt(lim.line) : (kind === "over" ? "Over " : "Under ") + u(lim.line)) + " at " + price(x.price) : "";
       return { tc: th ? th.c : null, c2: th ? th.c2 : null, light: th ? th.light : false, logo: ti && ti.l ? ti.l : null, wm: ab,
-        eyebrow: [sportLbl(), isCBB() || isNBA() ? nbaDay(state.data.date) : "Week " + state.data.week, x.market, kl && !settled(gr.r) ? kl.t : "", price(x.price)].filter(Boolean).join(" \u00b7 "),
+        eyebrow: [sportLbl(), isCBB() || isNBA() ? nbaDay(state.data.date) : "Week " + state.data.week, x.market, price(x.price)].filter(Boolean).join(" \u00b7 "),   // no "tips off in 57m": an image outlives it
         pick: team ? pretty(x.pick).replace(team, ab) : pretty(x.pick), matchup: x.market === "Teaser" ? String(x.game || "") : (shortName(x.away) || x.away) + (isNeutral(x) ? " vs " : " @ ") + (shortName(x.home) || x.home),
-        stake: rt.stake ? u(rt.stake) + "u" : "Watch list", price: pc, moves: moves, goodTo: good,
+        stake: rt.stake ? u(rt.stake) + "u" : "Watch list", price: pc, priceTxt: price(x.price), moves: moves, goodTo: good,
         why: (x.setups[0] || {}).why || x.plain || "",
         rec: (function () { var r = ratings()[(x.setups[0] || {}).name]; return r && r.n ? "Setup backtest " + r.w + "\u2013" + r.l + " (" + pct(r.rate) + ")" : ""; })() };
     } catch (e) { return null; }
@@ -1368,7 +1384,7 @@
         (pin.live && !pin.closed && ago != null ? " \u00b7 checked " + (ago < 1 ? "just now" : ago < 60 ? ago + " min ago" : Math.round(ago / 60) + " h ago") : ""));
     }
     if (main) {
-      var at = main.at || [], book = main.espn ? (main.book || "DraftKings") : "US books";
+      var at = main.at || [], book = main.espn ? bookNm(main.book || "DraftKings") : "US books";
       var lbl = (pin ? "Where you\u2019d bet \u00b7 " : "") + (main.espn ? "Open = " + book + (/s$/i.test(book) ? "\u2019" : "\u2019s") + " opening line \u00b7 now = its line now" :
         (at[0] && at[1] && at[0] !== at[1] ? "Open " + at[0] + " \u00b7 now " + at[1] : at[1] ? "As of " + at[1] : "") + " \u00b7 middle of the US books");
       out += (pin ? '<div class="mvb-sep"></div>' : "") + block(main, main.espn ? book : "US books", "open \u2192 now", lbl);
@@ -4516,8 +4532,13 @@
         x.fillStyle = lift(d.homeCol, 0.16); x.beginPath(); x.moveTo(W * 0.62, 0); x.lineTo(W, 0); x.lineTo(W, bandH); x.lineTo(W * 0.38, bandH); x.closePath(); x.fill();
         x.fillStyle = "rgba(0,0,0,.28)"; x.fillRect(0, 0, W, bandH);
       } else { x.fillStyle = tc; x.fillRect(0, 0, W, bandH); }
-      var wm = d.pickAb || (/^under/i.test(d.pick) ? "UNDER" : "OVER");
-      x.globalAlpha = 0.15; x.fillStyle = d.c2 && !total ? d.c2 : ink; font(x, 900, wm.length > 4 ? 300 : 400, DISP); x.textAlign = "right"; x.fillText(wm, W + 24, bandH + 70); x.textAlign = "left"; x.globalAlpha = 1;
+      var lg = !d.noLogo && d.logo ? POTD_LOGO[d.logo] : null, la = !d.noLogo && total && d.alogo ? POTD_LOGO[d.alogo] : null, lh = !d.noLogo && total && d.hlogo ? POTD_LOGO[d.hlogo] : null;
+      if (lg) { x.globalAlpha = 0.20; x.drawImage(lg, W - 540, bandH - 500, 580, 580); x.globalAlpha = 1; }          // the team logo, like the share card
+      else if (la && lh) { x.globalAlpha = 0.18; x.drawImage(la, W - 760, bandH - 400, 400, 400); x.drawImage(lh, W - 380, bandH - 400, 400, 400); x.globalAlpha = 1; }
+      else {                                              // no logo to draw: the letters, as before
+        var wm = d.pickAb || (/^under/i.test(d.pick) ? "UNDER" : "OVER");
+        x.globalAlpha = 0.15; x.fillStyle = d.c2 && !total ? d.c2 : ink; font(x, 900, wm.length > 4 ? 300 : 400, DISP); x.textAlign = "right"; x.fillText(wm, W + 24, bandH + 70); x.textAlign = "left"; x.globalAlpha = 1;
+      }
       if (C.snow) { var seed = 7; function rnd() { seed = (seed * 9301 + 49297) % 233280; return seed / 233280; }
         x.fillStyle = "#ffffff"; for (var f = 0; f < 70; f++) { x.globalAlpha = 0.10 + rnd() * 0.3; x.beginPath(); x.arc(rnd() * W, rnd() * bandH, 1.5 + rnd() * 3, 0, 6.2832); x.fill(); } x.globalAlpha = 1; }
       x.restore();
@@ -4576,7 +4597,23 @@
       x.fillStyle = ACC; x.fillRect(0, H - 14, W * 0.22, 14); x.fillRect(W * 0.23, H - 14, W * 0.01, 14);
       return cv;
     }
+    function drawShareCard(cv, d) {                    // the share card, 1080 x 1350, with the result when the game is over
+      var sp = Object.assign({}, d.share, { fullH: true });
+      if (d.result) {
+        var r = d.result;
+        sp.result = { t: r.res === "W" ? "WON" : r.res === "L" ? "LOST" : "PUSH", cls: r.res };
+        sp.when = "Final " + d.awayAb + " " + r.away + ", " + d.homeAb + " " + r.home;
+        sp.price = null; sp.goodTo = ""; sp.stake = "";
+        var bl = String(r.byLabel || (r.res === "L" ? "Missed by" : r.res === "P" ? "Landed on" : "Covered by")).toLowerCase(); bl = bl.charAt(0).toUpperCase() + bl.slice(1);
+        sp.rec = (r.by ? bl + " " + String(r.by).toLowerCase() : "") + (r.record ? (r.by ? "   \u00b7   " : "") + "Free Play record " + r.record : "");
+        sp.eyebrow = String(sp.eyebrow || "").replace(/^Free Play \u00b7/, "Free Play result \u00b7");
+      }
+      var lg = !d.noLogo && d.logo ? POTD_LOGO[d.logo] : null, c = drawShare3(sp, lg);
+      cv.width = c.width; cv.height = c.height; cv.getContext("2d").drawImage(c, 0, 0);
+      return cv;
+    }
     function draw(cv, d) {
+      if (d.share && d.look !== "classic") return drawShareCard(cv, d);
       if (d.look !== "classic") return drawV3(cv, d);
       cv.width = W; cv.height = H;
       var x = cv.getContext("2d"), aC = lift(d.awayCol, 0.30), hC = lift(d.homeCol, 0.30);
@@ -4732,7 +4769,15 @@
     var th = pickTeam ? teamHex(pickTeam) : null;
     return { sport: S, date: date, away: shortName(away) || away, home: shortName(home) || home, awayAb: ab(away), homeAb: ab(home),
       awayCol: col(away), homeCol: col(home), neutral: !!x.neutral, tip: tip, pick: pretty(x.pick).replace(/-(?=\d)/g, MIN), stars: rated(x).stars || 0, tiles: tiles, why: why,
-      look: LOOK3 ? "v3" : "classic", pickAb: pickTeam ? ab(pickTeam) : "", tc: th ? th.c : null, c2: th ? th.c2 : null, light: th ? !!th.light : false };
+      share: (function () { try {               // Dec 24 2026 (owner): the Free Play post is the share card, marked Free Play
+        var b = betSpec(x), v = b.v3 || {};
+        if (!b.v3) return null;
+        var o = Object.assign({}, v, { when: b.when, stars: b.stars, setup: b.setup, result: null });
+        o.eyebrow = "Free Play \u00b7 " + v.eyebrow; delete o.lines; return JSON.parse(JSON.stringify(o));
+      } catch (e) { return null; } })(),
+      look: LOOK3 ? "v3" : "classic", pickAb: pickTeam ? ab(pickTeam) : "", tc: th ? th.c : null, c2: th ? th.c2 : null, light: th ? !!th.light : false,
+      logo: (function (t) { var ti = t ? teamInfo(t) : null; return ti && ti.l ? ti.l : null; })(pickTeam),
+      alogo: (function () { var ti = teamInfo(away); return ti && ti.l ? ti.l : null; })(), hlogo: (function () { var ti = teamInfo(home); return ti && ti.l ? ti.l : null; })() };
   }
   function potdCaptions(s, x) {
     var em = /NBA|NCAAB/.test(s.sport) ? "🏀" : "🏈", t = s.tiles || [], tag = function (n) { return "#" + String(n || "").replace(/[^A-Za-z0-9]/g, ""); };
@@ -4754,13 +4799,29 @@
   function sitePal() { var c = document.documentElement.getAttribute("data-palette"); return PAL_NAMES[c] ? c : "navy"; }
   var POTD_RG = "21+ · Gamble responsibly · 1-800-GAMBLER";
   function xLen(t) { var n = 0; Array.from(String(t)).forEach(function (c) { n += c.codePointAt(0) > 0x10ff ? 2 : 1; }); return n; }     // X counts emoji (and most symbols) as 2
-  function potdFonts() {
-    return Promise.all(['italic 900 40px "Big Shoulders Display"', '900 40px "Big Shoulders Display"', '800 40px "Big Shoulders Display"', '600 20px Archivo', '700 20px Archivo', '800 20px Archivo']
-      .map(function (f) { return document.fonts && document.fonts.load ? document.fonts.load(f).catch(function () {}) : null; }));
+  var POTD_LOGO = {};                                   // Dec 24 2026: team logos for the Free Play image, loaded once
+  function potdLogo(url) {
+    if (!url || url in POTD_LOGO) return Promise.resolve(url ? POTD_LOGO[url] : null);
+    return new Promise(function (res) {
+      var im = new Image(); im.crossOrigin = "anonymous";
+      var done = function (ok) { if (!(url in POTD_LOGO)) { POTD_LOGO[url] = ok ? im : null; } res(POTD_LOGO[url]); };
+      im.onload = function () { done(true); }; im.onerror = function () { done(false); }; setTimeout(function () { done(false); }, 6000);
+      im.src = url;
+    });
+  }
+  function potdFonts(spec) {
+    var lg = spec ? [potdLogo(spec.logo), potdLogo(spec.alogo), potdLogo(spec.hlogo)] : [];
+    return Promise.all(lg.concat(['italic 900 40px "Big Shoulders Display"', '900 40px "Big Shoulders Display"', '800 40px "Big Shoulders Display"', '600 20px Archivo', '700 20px Archivo', '800 20px Archivo']
+      .map(function (f) { return document.fonts && document.fonts.load ? document.fonts.load(f).catch(function () {}) : null; })));
+  }
+  function potdSafe(cv, spec) {                         // draw; if a logo's site won't allow it in an image, draw again without it
+    potdDraw(cv, spec);
+    try { cv.getContext("2d").getImageData(0, 0, 1, 1); } catch (e) { potdDraw(cv, Object.assign({}, spec, { noLogo: true })); }
+    return cv;
   }
   // also used by the social poster: the same picture, as a JPEG (Instagram takes JPEG only)
   window.gtePotdImage = function (spec, type) {
-    return potdFonts().then(function () { var cv = document.createElement("canvas"); potdDraw(cv, spec); return cv.toDataURL(type || "image/jpeg", 0.93); });
+    return potdFonts(spec).then(function () { var cv = document.createElement("canvas"); potdSafe(cv, spec); return cv.toDataURL(type || "image/jpeg", 0.93); });
   };
   // Dec 16 2026: TikTok. TikTok's API only posts publicly after an audit, so the studio makes the video and you post it
   // from your phone: an 8-second vertical (1080 x 1920) clip of the Free Play card, kept clear of TikTok's buttons.
@@ -4776,8 +4837,8 @@
   // (right edge, bottom 320 px) stay clear. frame(ms) draws that moment on the returned canvas.
   var POTD_BG = { navy: "#0b1220", charcoal: "#121212", gold: "#0a0a0a", xmas: "#08150f", nye: "#08071a" };
   function potdScene(s) {
-    return potdFonts().then(function () {
-      var card = document.createElement("canvas"); potdDraw(card, s);
+    return potdFonts(s).then(function () {
+      var card = document.createElement("canvas"); potdSafe(card, s);
       var W = 1080, H = 1920, D = 9000, L = 90, MW = 840;
       var acc = POTD_ACC[s.pal] || POTD_ACC.navy, bg = POTD_BG[s.pal] || POTD_BG.navy, ink = "#ffffff";
       var accInk = /gold|nye/.test(s.pal) ? "#15100a" : "#ffffff";
@@ -4959,7 +5020,7 @@
         s.pick = g("pick").trim(); s.why = g("why").trim(); s.stars = m.querySelector('[data-k="stars"]').checked ? stars0 : 0;
         (s.tiles || []).forEach(function (tt, i) { tt[1] = g("t" + i).trim(); });
       }
-      function draw() { read(); potdFonts().then(function () { potdDraw(cv, s); }); count(); }
+      function draw() { read(); potdFonts(s).then(function () { potdSafe(cv, s); }); count(); }
       function count() { ["ig", "x"].forEach(function (k) { var v = m.querySelector('[data-k="' + k + '"]').value, n = k === "x" ? xLen(v) : Array.from(v).length, mx = k === "x" ? 280 : 2200;
         var e = m.querySelector('[data-cnt="' + k + '"]'); e.textContent = n + " / " + mx; e.className = n > mx ? "bad" : ""; }); }
       draw();
