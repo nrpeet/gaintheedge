@@ -239,5 +239,124 @@
    "ig": "18182591971483510"
   },
   "result_at": "2026-12-24T06:39:24.631228+00:00"
+ },
+ {
+  "date": "2026-12-26",
+  "sport": "nba",
+  "card": "2026-12-26",
+  "id": "401910190-back-the-sim-home",
+  "game": "NO @ BKN",
+  "pick": "BKN ML",
+  "market": "Spread",
+  "stars": 4,
+  "stake": 0.5,
+  "price": -110,
+  "setups": [
+   "Back the Sim"
+  ],
+  "kickoff": "2026-12-26T18:00:00-05:00",
+  "result": null,
+  "units": null,
+  "final": "",
+  "posted": {
+   "x": "2136955380739489800",
+   "ig": "18160238509554435"
+  },
+  "how": "chosen",
+  "spec": {
+   "c2": "#ffffff",
+   "tc": "#000000",
+   "pal": "nye",
+   "tip": "6:00 PM ET tip",
+   "why": "NO 1-9 last 10 (-5.5 a game); BKN 6-4 last 10 (+3.8 a game).",
+   "away": "Pelicans",
+   "date": "Sat Dec 26",
+   "home": "Nets",
+   "logo": "https://a.espncdn.com/i/teamlogos/nba/500/bkn.png",
+   "look": "v3",
+   "pick": "BKN ML",
+   "alogo": "https://a.espncdn.com/i/teamlogos/nba/500/no.png",
+   "hlogo": "https://a.espncdn.com/i/teamlogos/nba/500/bkn.png",
+   "light": false,
+   "share": {
+    "c2": "#ffffff",
+    "tc": "#000000",
+    "wm": "BKN",
+    "rec": "Setup backtest 67\u201333 (67.0%)",
+    "why": "2026-27 through Dec 20, at the line when the board was run: when the sim was 2+ off, its side went 92-65 (59%), a winner every month. On a home underdog, a 6+ point underdog or a line under 3: 67-33 (67%). Road underdogs of 3-6 (5-12) and favorites of 3+ (20-20) went 25-32, so they're not bets. Still 64-43 at the closing line. The sim backing a favorite of 3+ was 20-20, so those are skipped. No earlier seasons of this simulator to test: a real 0.5u bet from Dec 21 2026, judged at the Jan 15 review",
+    "logo": "https://a.espncdn.com/i/teamlogos/nba/500/bkn.png",
+    "pick": "BKN \u22122",
+    "when": "Sat 3:00 PM",
+    "light": false,
+    "moves": [
+     {
+      "ml": [
+       "\u2212138",
+       "\u2212131"
+      ],
+      "sp": [
+       "\u22123",
+       "\u22122"
+      ],
+      "say": "\u25bc moved against us",
+      "book": "Pinnacle",
+      "team": "BKN"
+     },
+     {
+      "ml": [
+       "\u2212143",
+       "\u2212141"
+      ],
+      "sp": [
+       "\u22122.5",
+       "\u22122.5"
+      ],
+      "say": "hasn\u2019t moved",
+      "book": "DraftKings",
+      "team": "BKN"
+     }
+    ],
+    "price": {
+     "p": "58.2%",
+     "nv": 0.5238095238095238,
+     "pv": 0.5823,
+     "edge": "+5.8%",
+     "need": "52.4%",
+     "basis": "setup"
+    },
+    "setup": "Back the Sim",
+    "stake": "0.5u",
+    "stars": 4,
+    "goodTo": "Good to BKN \u22124 at \u2212110",
+    "result": null,
+    "eyebrow": "Free Play \u00b7 NBA \u00b7 Sat, Dec 26 \u00b7 Spread \u00b7 \u2212110",
+    "matchup": "Pelicans @ Nets",
+    "priceTxt": "\u2212110"
+   },
+   "sport": "NBA",
+   "stars": 4,
+   "tiles": [
+    [
+     "MARKET",
+     "SPREAD"
+    ],
+    [
+     "SETUP",
+     "BACK THE SIM"
+    ],
+    [
+     "TIP",
+     "6:00 PM ET"
+    ]
+   ],
+   "awayAb": "NO",
+   "homeAb": "BKN",
+   "pickAb": "BKN",
+   "awayCol": "#b4975a",
+   "homeCol": "#ffffff",
+   "neutral": false
+  },
+  "text_x": "\ud83c\udfc0 GTE FREE PLAY \u00b7 Sat Dec 26\n\nBKN ML\nPelicans @ Nets \u00b7 6:00 PM ET\n\nNO 1-9 last 10 (-5.5 a game); BKN 6-4 last 10 (+3.8 a game).\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
+  "posted_at": "2026-12-26T22:40:51.823709+00:00"
  }
 ]
