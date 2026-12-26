@@ -465,7 +465,7 @@
   function cfgOk() { var c = window.GTE_CFG || {}; return !!(c.url && c.key && c.url.indexOf("__GTE") < 0 && c.key.indexOf("__GTE") < 0 && /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(c.url)); }
   function isMember() { var m = AUTH.member; return !!(m && m.active && (!m.active_until || new Date(m.active_until) > new Date())); }
   // ---------- membership checkout (Stripe payment link; the webhook turns the membership on) ----------
-  var PLAN = { price: "$49", per: "month", trial: 7 };
+  var PLAN = { price: "$29.99", per: "month", trial: 7 };
   function payOn() { var c = window.GTE_CFG || {}; return !!(AUTH.on && c.pay && /^https:\/\/(buy|checkout)\.stripe\.com\/[A-Za-z0-9_\/-]+$/.test(c.pay)); }
   function portalOn() { var c = window.GTE_CFG || {}; return !!(c.portal && /^https:\/\/billing\.stripe\.com\/[A-Za-z0-9_\/-]+$/.test(c.portal)); }
   function wantTrial() { var t = +storeGet("gte.wantTrial") || 0; return t && Date.now() - t < 2 * 86400000; }
@@ -631,7 +631,7 @@
       "<h3>Age</h3><p>The site is for adults 21 and older. We don't knowingly collect information from anyone younger.</p>" +
       "<h3>Changes</h3><p>If we change this policy we'll update the date above, and tell members by email if the change is significant.</p>";
     if (which === "refunds") return "<h2>Billing &amp; refunds</h2><p>Last updated " + LEGAL_UPDATED + "</p>" +
-      "<h3>Price and trial</h3><p>Membership is $49 a month after a 7-day free trial. Your card is charged when the trial ends unless you cancel before then, and then every month on the same date until you cancel.</p>" +
+      "<h3>Price and trial</h3><p>Membership is $29.99 a month after a 7-day free trial. Your card is charged when the trial ends unless you cancel before then, and then every month on the same date until you cancel.</p>" +
       "<h3>Cancel any time</h3><p>Go to Account, Manage subscription. Canceling stops future charges; you keep member access until the end of the period you've paid for. Cancel during the trial and you won't be charged.</p>" +
       "<h3>Refunds</h3><p>Monthly charges aren't refunded for partly used months. If you were charged by mistake (for example, twice, or after you canceled), contact us at " + mail + " within 30 days and we'll refund it.</p>" +
       "<h3>Results</h3><p>Picks win and lose. A losing week or month is not a reason for a refund: we publish every result, including the losses, so you can judge the record before you join.</p>";
