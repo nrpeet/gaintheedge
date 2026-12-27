@@ -255,9 +255,9 @@
    "Back the Sim"
   ],
   "kickoff": "2026-12-26T18:00:00-05:00",
-  "result": null,
-  "units": null,
-  "final": "",
+  "result": "W",
+  "units": 0.45,
+  "final": "110\u2013113",
   "posted": {
    "x": "2136955380739489800",
    "ig": "18160238509554435"
@@ -357,6 +357,11 @@
    "neutral": false
   },
   "text_x": "\ud83c\udfc0 GTE FREE PLAY \u00b7 Sat Dec 26\n\nBKN ML\nPelicans @ Nets \u00b7 6:00 PM ET\n\nNO 1-9 last 10 (-5.5 a game); BKN 6-4 last 10 (+3.8 a game).\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
-  "posted_at": "2026-12-26T22:40:51.823709+00:00"
+  "posted_at": "2026-12-26T22:40:51.823709+00:00",
+  "result_posted": {
+   "x": "2137003002976195063",
+   "ig": "17903758593614253"
+  },
+  "result_at": "2026-12-27T01:50:05.482777+00:00"
  }
 ]
