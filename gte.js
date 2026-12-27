@@ -1724,7 +1724,7 @@
       var st = rr ? (state.mode === "sheet" ? rr.old : rr.stars) : 0;
       return '<details class="srow2"' + (state.openSetup === s.name ? " open" : "") + ' data-setup="' + esc(s.name) + '"><summary><div class="sr-n"><b>' + esc(s.name) + "</b><small>" + starsHtml(st || 0) + (rr && rr.low && state.mode !== "sheet" ? ' <span class="badge red">Low sample</span>' : "") + (retiredSet()[s.name] ? ' <span class="badge">Retired</span>' : "") + " · " + list.length + " game" + (list.length === 1 ? "" : "s") +
         (s.cn ? ' · <span class="' + (s.cs > 0 ? "up" : s.cs < 0 ? "down" : "") + '">CLV ' + clvTxt(Math.round(s.cs / s.cn * 10) / 10) + "</span> (" + s.cb + " of " + s.cn + " better)" : "") + "</small></div>" +
-        '<span class="tnum sr-rec">' + rec(s.w, s.l, s.p) + '</span><b class="tnum sr-u ' + (s.units > 0 ? "up" : s.units < 0 ? "down" : "") + '">' + signed(s.units) + "u</b></summary>" +
+        '<span class="tnum sr-rec">' + rec(s.w, s.l, s.p) + (s.w + s.l ? ' <small class="sr-pct">' + Math.round(100 * s.w / (s.w + s.l)) + "%</small>" : "") + '</span><b class="tnum sr-u ' + (s.units > 0 ? "up" : s.units < 0 ? "down" : "") + '">' + signed(s.units) + "u</b></summary>" +
         '<div class="sr-body">' + (body || '<p class="note">No games logged for this setup yet.</p>') + "</div></details>";
     }
     var cv = r.clv || {}, cn = cv.n || 0, cb = cv.beat || 0, cs0 = cv.same || 0, csum = (cv.avg || 0) * cn;
