@@ -363,5 +363,125 @@
    "ig": "17903758593614253"
   },
   "result_at": "2026-12-27T01:50:05.482777+00:00"
+ },
+ {
+  "date": "2027-01-01",
+  "sport": "cbb",
+  "card": "2027-01-01",
+  "id": "401924034-away",
+  "game": "UNC Asheville @ South Carolina Upstate",
+  "pick": "UNC Asheville +1.5",
+  "market": "Spread",
+  "stars": 3,
+  "stake": 1.5,
+  "price": -117,
+  "setups": [
+   "Market Edge",
+   "Sharp Agrees"
+  ],
+  "kickoff": "2027-01-01T14:00:00",
+  "result": null,
+  "units": null,
+  "final": "",
+  "posted": {
+   "x": "2139072030141993391",
+   "ig": "18378970570246210"
+  },
+  "how": "chosen",
+  "spec": {
+   "c2": "#ffffff",
+   "tc": "#003da5",
+   "pal": "nye",
+   "tip": "2:00 PM ET tip",
+   "why": "Our model has UNC Asheville by 0.5; the market South Carolina Upstate by 1.5: 2.0 pts of value on UNC Asheville.",
+   "away": "UNC Asheville",
+   "date": "Fri Jan 1",
+   "home": "SC Upstate",
+   "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2427.png",
+   "look": "v3",
+   "pick": "UNC Asheville +1.5",
+   "alogo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2427.png",
+   "hlogo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2908.png",
+   "light": false,
+   "share": {
+    "c2": "#ffffff",
+    "tc": "#003da5",
+    "wm": "UNCA",
+    "rec": "Setup backtest 1245\u2013931 (57.2%)",
+    "why": "The market model expects this side to beat the line by 1.5-2 points.",
+    "logo": "https://a.espncdn.com/i/teamlogos/ncaa/500/2427.png",
+    "pick": "UNCA +1.5",
+    "when": "Fri 11:00 AM",
+    "light": false,
+    "moves": [
+     {
+      "ml": [
+       "\u2212109",
+       "+101"
+      ],
+      "sp": [
+       "+1",
+       "+1.5"
+      ],
+      "say": "\u25bc moved against us",
+      "book": "Pinnacle",
+      "team": "UNCA"
+     },
+     {
+      "ml": [
+       "\u2212104",
+       "\u2212115"
+      ],
+      "sp": [
+       "+1.5",
+       "\u22121.5"
+      ],
+      "say": "\u25b2 moved our way",
+      "book": "DraftKings",
+      "team": "UNCA"
+     }
+    ],
+    "price": {
+     "p": "57.0%",
+     "nv": 0.5391705069124424,
+     "pv": 0.57,
+     "edge": "+3.1%",
+     "need": "53.9%",
+     "basis": "model"
+    },
+    "setup": "Market Edge",
+    "stake": "1.5u",
+    "stars": 3,
+    "goodTo": "Good to UNCA PK at \u2212117",
+    "result": null,
+    "eyebrow": "Free Play \u00b7 College basketball \u00b7 Fri, Jan 1 \u00b7 Spread \u00b7 \u2212117",
+    "matchup": "UNC Asheville @ SC Upstate",
+    "priceTxt": "\u2212117"
+   },
+   "sport": "NCAAB",
+   "stars": 3,
+   "tiles": [
+    [
+     "OUR LINE",
+     "UNCA \u22120.5"
+    ],
+    [
+     "MARKET",
+     "UNCA +1.5"
+    ],
+    [
+     "EDGE",
+     "2 PTS"
+    ]
+   ],
+   "awayAb": "UNCA",
+   "homeAb": "UPST",
+   "pickAb": "UNCA",
+   "awayCol": "#003da5",
+   "homeCol": "#008545",
+   "neutral": false
+  },
+  "text_x": "\ud83c\udfc0 GTE FREE PLAY \u00b7 Fri Jan 1\n\nUNC Asheville +1.5\nUNC Asheville @ SC Upstate \u00b7 2:00 PM ET\n\nOur model has UNC Asheville by 0.5; the market South Carolina Upstate by 1.5: 2.0 pts of value on UNC Asheville.\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
+  "posted_at": "2027-01-01T18:51:43.471307+00:00"
  }
 ]
