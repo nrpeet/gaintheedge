@@ -380,9 +380,9 @@
    "Sharp Agrees"
   ],
   "kickoff": "2027-01-01T14:00:00",
-  "result": null,
-  "units": null,
-  "final": "",
+  "result": "L",
+  "units": -1.5,
+  "final": "68\u201376",
   "posted": {
    "x": "2139072030141993391",
    "ig": "18378970570246210"
@@ -482,6 +482,11 @@
    "neutral": false
   },
   "text_x": "\ud83c\udfc0 GTE FREE PLAY \u00b7 Fri Jan 1\n\nUNC Asheville +1.5\nUNC Asheville @ SC Upstate \u00b7 2:00 PM ET\n\nOur model has UNC Asheville by 0.5; the market South Carolina Upstate by 1.5: 2.0 pts of value on UNC Asheville.\n\nEvery pick graded in public. 21+ #FreePlay #GainTheEdge",
-  "posted_at": "2027-01-01T18:51:43.471307+00:00"
+  "posted_at": "2027-01-01T18:51:43.471307+00:00",
+  "result_posted": {
+   "x": "2139178559608340968",
+   "ig": "18129296585058577"
+  },
+  "result_at": "2027-01-02T01:54:58.600328+00:00"
  }
 ]
